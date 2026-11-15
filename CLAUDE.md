@@ -23,7 +23,7 @@ Everything versioned and technical is **English**: commits, code, comments, docs
 
 ## Board
 
-The [Shuhari Board](https://claude.ai/artifact/4NNoKPgqH9oZnHXAcD5sKn) and the app stay in sync. **Read [docs/board.md](docs/board.md) before any UI change and on any board comment**: the board comes first, a UI change is validated twice (board, then iOS), and each comment gets its own child session.
+The [Shuhari Board](https://claude.ai/artifact/4NNoKPgqH9oZnHXAcD5sKn) and the app stay in sync. **Read [docs/board.md](docs/board.md) before any UI change and on any board comment**: the board comes first, a UI change is validated twice (board, then iOS), and each comment is a ticket the parent session hands to a child (standby sessions `B1`–`B3`), then checks until it is handled.
 
 ## Build & Verification Commands
 
