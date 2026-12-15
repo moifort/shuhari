@@ -129,8 +129,7 @@ const contextSteps = (content: VersionContent): ImportStep[] => {
 // What asks for the next version: the cook that was run, or the improvement the cook
 // described. Everything else about the proposal is the same either way.
 type ProposalRequest =
-  | { attempts: { rating: Rating; remarks: Remarks }[] }
-  | { improvement: string }
+  { attempts: { rating: Rating; remarks: Remarks }[] } | { improvement: string }
 
 // The same request, as both prompts read it: what was tasted (or asked for) and the
 // tips the next version starts from.
