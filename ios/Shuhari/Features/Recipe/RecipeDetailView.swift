@@ -34,11 +34,15 @@ struct RecipeDetailView: View {
     @State private var coffeeVocabulary = CoffeeVocabulary.empty
     @State private var showHistory = false
     @State private var showToTest = false
+    @State private var recordAfterHistory = false
+    @State private var historyAfterToTest = false
     @State private var recordRequest: ExecutionRequest?
     @State private var showDeleteConfirm = false
     /// The copy prompt: the displayed version leaves for a recipe of its own, under
     /// the name typed here — seeded from the current one, because two rows spelled
     /// the same in the library are two rows nobody can tell apart.
+    /// The linked recipe whose link waits on its confirmation.
+    @State private var unlinkRequest: String?
     @State private var showCopyPrompt = false
     @State private var copyTitle = ""
     @State private var copyError = ErrorPresenter()
@@ -93,9 +97,11 @@ struct RecipeDetailView: View {
         onDeleteVersion: @escaping (String, Int) -> Void = { _, _ in },
         focusVersionNumber: Int? = nil,
         startOnDeleteConfirm: Bool = false,
-        startOnCopyPrompt: Bool = false
+        startOnCopyPrompt: Bool = false,
+        startOnUnlink: String? = nil
     ) {
         self.recipeId = previewRecipe.id
+        self._unlinkRequest = State(initialValue: startOnUnlink)
         self.focusVersionNumber = focusVersionNumber
         self.store = store
         self._path = path
@@ -113,11 +119,10 @@ struct RecipeDetailView: View {
             if let recipe = store.recipe(recipeId) {
                 detailPage(recipe: recipe)
                 .toolbar { toolbar(recipe: recipe) }
-                // The recipe sheet is a focused, Photos-style detail: hide the tab bar so the
+                // The recipe sheet is a focused page: hide the tab bar so the
                 // floating action bar owns the bottom edge.
                 .toolbar(.hidden, for: .tabBar)
-                // The one flow the play CTA opens, as a sheet: the capture form at
-                // 70%, growing to .large for whichever AI proposal it asked for.
+                // The capture and its proposal share one full-height sheet.
                 .sheet(item: $recordRequest) { request in
                     ExecuteFlowView(request: request, recipe: recipe) {
                         onReload()
@@ -126,16 +131,30 @@ struct RecipeDetailView: View {
                 }
                 // Picking a version hands back its number: the sheet closes and this
                 // screen redraws on that version, already loaded with the recipe.
-                .sheet(isPresented: $showHistory) {
-                    HistorySheet(recipe: recipe) { versionNumber in
+                .sheet(isPresented: $showHistory, onDismiss: {
+                    guard recordAfterHistory else { return }
+                    recordAfterHistory = false
+                    presentRecordAttempt(versionNumber: displayedVersion(recipe).number)
+                }) {
+                    HistorySheet(recipe: recipe, onRecord: {
+                        recordAfterHistory = true
+                        showHistory = false
+                    }) { versionNumber in
                         selectedVersion = versionNumber
                         showHistory = false
                     }
                 }
                 // The to-cook list: picking a version shows it, exactly like the
                 // history does.
-                .sheet(isPresented: $showToTest) {
-                    ToTestSheet(versions: recipe.versionsToTest) { versionNumber in
+                .sheet(isPresented: $showToTest, onDismiss: {
+                    guard historyAfterToTest else { return }
+                    historyAfterToTest = false
+                    showHistory = true
+                }) {
+                    ToTestSheet(identity: RecipeIdentity(recipe: recipe), onHistory: {
+                        historyAfterToTest = true
+                        showToTest = false
+                    }, versions: recipe.versionsToTest) { versionNumber in
                         selectedVersion = versionNumber
                         showToTest = false
                     }
@@ -172,7 +191,17 @@ struct RecipeDetailView: View {
                         initial: initial,
                         versionNumber: version.number,
                         vocabulary: coffeeVocabulary,
-                        applianceSettings: oven.state?.settings
+                        applianceSettings: oven.state?.settings,
+                        cover: recipe.heroCover(for: version),
+                        photo: recipe.photo,
+                        onPhotoChange: { upload in
+                            // Written at once, apart from the draft: a photo is an
+                            // upload, not a field the "Enregistrer" sends.
+                            let stored = try await RecipeAPI.updateRecipePhoto(recipeId: recipeId, photo: upload)
+                            await store.load(recipeId)
+                            onReload()
+                            return stored
+                        }
                     ) { edited in
                         try await RecipeAPI.correct(
                             recipeId: recipeId,
@@ -201,6 +230,22 @@ struct RecipeDetailView: View {
                 // The displayed version leaves for a recipe of its own, taking its
                 // content, its tips, the recipe's cautions and its rating with it.
                 // The recipe it came from is left exactly as it was.
+                // Letting go of a link is confirmed: nothing is deleted, and the
+                // dialog says so.
+                .alert(
+                    "Retirer le lien ?",
+                    isPresented: Binding(
+                        get: { unlinkRequest != nil },
+                        set: { if !$0 { unlinkRequest = nil } }
+                    ),
+                    presenting: unlinkRequest
+                ) { id in
+                    Button("Retirer le lien", role: .destructive) { unlink(id) }
+                        .accessibilityIdentifier("confirm-unlink")
+                    Button("Annuler", role: .cancel) {}
+                } message: { _ in
+                    Text("Les deux recettes resteront dans ton carnet.")
+                }
                 .alert("Nouvelle recette", isPresented: $showCopyPrompt) {
                     TextField("Nom de la recette", text: $copyTitle)
                         .accessibilityIdentifier("copy-version-title-field")
@@ -232,7 +277,6 @@ struct RecipeDetailView: View {
             await oven.load()
             await oven.watch()
         }
-        .errorAlert(oven.error)
     }
 
     /// The recipe sheet, focused on the selected version (attempt view: orange banner +
@@ -256,7 +300,8 @@ struct RecipeDetailView: View {
                 usedBy: usedByItems(recipe),
                 onOpenRelated: { open(recipe, related: $0) },
                 onEditWeight: { editWeight(recipe, of: $0) },
-                onUnlink: { unlink($0) },
+                onUnlink: { unlinkRequest = $0 },
+                onVersions: { showHistory = true },
                 openedAt: openedAt
             )
         } else {
@@ -267,7 +312,8 @@ struct RecipeDetailView: View {
                 usedBy: usedByItems(recipe),
                 onOpenRelated: { open(recipe, related: $0) },
                 onEditWeight: { editWeight(recipe, of: $0) },
-                onUnlink: { unlink($0) },
+                onUnlink: { unlinkRequest = $0 },
+                onVersions: { showHistory = true },
                 openedAt: openedAt
             )
         }
@@ -330,6 +376,7 @@ struct RecipeDetailView: View {
         return OvenProfileSection.Start(
             running: runningLabel,
             isStarting: oven.isStarting,
+            error: oven.error,
             onStart: {
                 Task {
                     await oven.start(
@@ -389,9 +436,7 @@ struct RecipeDetailView: View {
 
     @ToolbarContentBuilder
     private func toolbar(recipe: Recipe) -> some ToolbarContent {
-        // Top-right: the favourite toggle, then the more menu — with a spacer between
-        // them so the two read as separate controls on Liquid Glass instead of merging
-        // into one capsule.
+        // Group the heart and more menu in one native glass capsule.
         ToolbarItem(placement: .topBarTrailing) {
             // The heart is worn by the version on screen, not by the page: it marks
             // the attempt the cook would make again.
@@ -409,7 +454,6 @@ struct RecipeDetailView: View {
             .accessibilityIdentifier("favorite-recipe-button")
             .accessibilityLabel(hearted ? "Retirer des favoris" : "Ajouter aux favoris")
         }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
         // Top-right: the more menu (edit / link / copy / delete).
         ToolbarItem(placement: .topBarTrailing) {
@@ -450,8 +494,19 @@ struct RecipeDetailView: View {
             Button {
                 presentRecordAttempt(versionNumber: displayedVersion(recipe).number)
             } label: {
-                Image(systemName: "play")
+                HStack(spacing: 7) {
+                    Image(systemName: "square.and.pencil")
+                    Text("Noter l’essai")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 6)
+                .fixedSize(horizontal: true, vertical: false)
             }
+            .buttonStyle(.glassProminent)
+            .tint(Carnet.accentFill)
+            .foregroundStyle(Carnet.onAccent)
             .accessibilityIdentifier("record-attempt-button")
             .accessibilityLabel("Noter, améliorer ou conseiller")
         }
@@ -465,7 +520,7 @@ struct RecipeDetailView: View {
                     .overlay(alignment: .topTrailing) {
                         if !recipe.versionsToTest.isEmpty {
                             Circle()
-                                .fill(Theme.Status.attempt)
+                                .fill(Carnet.rating)
                                 .frame(width: 7, height: 7)
                                 .offset(x: 5, y: -3)
                         }

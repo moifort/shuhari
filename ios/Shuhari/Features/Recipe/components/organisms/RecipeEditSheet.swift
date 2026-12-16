@@ -21,6 +21,7 @@ struct RecipeEditSheet: View {
     /// What the connected oven is set to right now, offered as a one-tap copy.
     var applianceSettings: OvenSettings?
     /// The photo the cook gave the recipe — the cover when no cook has one.
+    var cover: Cover?
     var photo: PhotoRef?
     /// Stores a new photo or removes it (`nil`) at once, and hands back what is now
     /// stored. nil hides the photo block — previews and the gallery.
@@ -40,10 +41,12 @@ struct RecipeEditSheet: View {
         versionNumber: Int,
         vocabulary: CoffeeVocabulary = .empty,
         applianceSettings: OvenSettings? = nil,
+        cover: Cover? = nil,
         photo: PhotoRef? = nil,
         onPhotoChange: ((PhotoUpload?) async throws -> PhotoRef?)? = nil,
         onSave: @escaping (RecipeDraft) async throws -> Void
     ) {
+        self.cover = cover
         self.photo = photo
         self.onPhotoChange = onPhotoChange
         self.initial = initial
@@ -56,18 +59,39 @@ struct RecipeEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CarnetList(title: "Modifier") {
+                if !initial.title.isEmpty {
+                    RecipeIdentity(title: draft.title, subtitle: "Version \(versionNumber)", cover: cover)
+                        .listRowSeparator(.hidden)
+                }
                 // What the recipe IS called and where it is filed: one block, the two
                 // lines that answer "which recipe is this".
-                Section("Titre") {
-                    TextField("Titre", text: $draft.title)
-                        .accessibilityIdentifier("edit-title-field")
+                Section {
+                    LabeledContent("Titre") {
+                        TextField("Titre", text: $draft.title)
+                            .multilineTextAlignment(.trailing)
+                            .fontWeight(.semibold)
+                            .accessibilityIdentifier("edit-title-field")
+                    }
                     filing
+                    NavigationLink {
+                        CarnetList(title: "Étiquettes") {
+                            TagsEditSection(draft: $draft.tags)
+                        }
+                        .toolbar { EditButton() }
+                    } label: {
+                        LabeledContent("Étiquettes") {
+                            let labels = draft.tags.tags.map(\.label)
+                            Text(labels.isEmpty ? "Ajouter" : labels.joined(separator: ", "))
+                                .lineLimit(1)
+                        }
+                    }
+                    .accessibilityIdentifier("edit-tags")
                 }
+                content
                 if let onPhotoChange {
                     RecipePhotoEditSection(photo: photo, onChange: onPhotoChange)
                 }
-                TagsEditSection(draft: $draft.tags)
                 // The note belongs to the version on screen, not to the recipe, so it
                 // is a block of its own and says which version — but a row like every
                 // other one, its stars closing the line the way the course does.
@@ -77,7 +101,6 @@ struct RecipeEditSheet: View {
                     }
                     .accessibilityIdentifier("edit-rating-stars")
                 }
-                content
                 TextLinesEditSection(
                     title: "Avertissements",
                     placeholder: "Attention à…",
@@ -95,9 +118,12 @@ struct RecipeEditSheet: View {
                     draft: $draft.tips
                 )
             }
+            .bandAction(
+                "Enregistrer", systemImage: "checkmark", isRunning: error.isRunning,
+                isEnabled: !trimmedTitle.isEmpty, identifier: "edit-save-button", action: save
+            )
             .scrollDismissesKeyboard(.interactively)
             .environment(\.editMode, $editMode)
-            .navigationTitle("Modifier")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -108,11 +134,7 @@ struct RecipeEditSheet: View {
                     .accessibilityLabel("Annuler")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task {
-                            await error.run { try await onSave(edited) } onSuccess: { dismiss() }
-                        }
-                    } label: {
+                    Button(action: save) {
                         ActionIcon(systemImage: "checkmark", isRunning: error.isRunning)
                     }
                     .disabled(trimmedTitle.isEmpty || error.isRunning)
@@ -120,13 +142,14 @@ struct RecipeEditSheet: View {
                 }
                 // Reordering and multi-deletion need the edit mode; typing a line and
                 // swiping one away do not.
-                ToolbarItem(placement: .bottomBar) {
-                    Button(editMode.isEditing ? "Terminé" : "Réorganiser") {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(editMode.isEditing ? "Terminé" : "Réorganiser", systemImage: "arrow.up.arrow.down") {
                         withAnimation {
                             editMode = editMode.isEditing ? .inactive : .active
                         }
                     }
                     .disabled(error.isRunning)
+                    .labelStyle(.iconOnly)
                     .accessibilityIdentifier("reorder-rows-button")
                 }
             }
@@ -134,6 +157,12 @@ struct RecipeEditSheet: View {
         }
         // A swipe while the correction is being written would orphan the task.
         .interactiveDismissDisabled(error.isRunning)
+    }
+
+    private func save() {
+        Task {
+            await error.run { try await onSave(edited) } onSuccess: { dismiss() }
+        }
     }
 
     // MARK: - Sections
@@ -171,6 +200,11 @@ struct RecipeEditSheet: View {
         if draft.isCoffee {
             CoffeeParametersForm(draft: coffee, vocabulary: vocabulary)
         } else {
+            // Keep the form in place while the cook switches the oven on or off.
+            let ovenFirst = initial.oven.enabled || applianceSettings?.isCopyable == true
+            if ovenFirst {
+                OvenProfileForm(draft: $draft.oven, applianceSettings: applianceSettings)
+            }
             IngredientsEditSection(draft: $draft.ingredients)
             TextLinesEditSection(
                 title: "Mise en place",
@@ -181,7 +215,9 @@ struct RecipeEditSheet: View {
                 draft: $draft.miseEnPlace
             )
             StepsEditSection(draft: $draft.steps)
-            OvenProfileForm(draft: $draft.oven, applianceSettings: applianceSettings)
+            if !ovenFirst {
+                OvenProfileForm(draft: $draft.oven, applianceSettings: applianceSettings)
+            }
         }
     }
 

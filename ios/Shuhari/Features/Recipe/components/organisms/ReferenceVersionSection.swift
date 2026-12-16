@@ -14,15 +14,17 @@ struct ReferenceVersionSection: View {
         // Read whole before the first step. Absent on a version the AI has not
         // iterated on since the section existed: no empty section promising one.
         if !version.miseEnPlace.isEmpty {
-            Section("Mise en place") {
+            Section {
                 MiseEnPlaceList(lines: version.miseEnPlace)
+            } header: {
+                SectionTitle("Mise en place")
             }
         }
         // Nothing to read, nothing to render: a coffee has no method by construction,
         // and an import that produced no step shows no empty section — it is written
         // from the edit sheet.
         if !version.steps.isEmpty {
-            Section("Étapes") {
+            Section {
                 switch version.content {
                 case .dish(_, _, let steps, _):
                     StepsList(steps: steps, modified: modified)
@@ -32,6 +34,8 @@ struct ReferenceVersionSection: View {
                 case .coffee:
                     EmptyView()
                 }
+            } header: {
+                SectionTitle("Étapes")
             }
         }
     }

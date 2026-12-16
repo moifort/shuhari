@@ -7,7 +7,8 @@ struct HomePage {
 
     @discardableResult
     func verify() throws -> Self {
-        try app.navigationBars[title].waitOrFail()
+        // The library draws its own serif title — the navigation bar is hidden.
+        try app.staticTexts["library-title"].waitOrFail()
         return self
     }
 

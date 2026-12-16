@@ -47,13 +47,20 @@ struct PremiumSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Spacing.xl) {
-                    header
+                    CarnetArtwork(name: "carnet-37174478.jpg")
+                        .frame(height: 300)
+                        .padding(.horizontal, -Theme.Spacing.xl)
+                        .overlay(alignment: .bottomLeading) {
+                            PageTitle(title: "Shuhari Premium")
+                        }
                     benefits
                     offers
                 }
                 .padding(.horizontal, Theme.Spacing.xl)
-                .padding(.top, Theme.Spacing.m)
             }
+            .carnetPage()
+            .ignoresSafeArea(edges: .top)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) { subscribeBar }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -83,23 +90,6 @@ struct PremiumSheet: View {
         } message: {
             Text(store?.errorMessage ?? "")
         }
-    }
-
-    // MARK: - Header
-
-    private var header: some View {
-        VStack(spacing: Theme.Spacing.s) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 44))
-                .foregroundStyle(premiumGradient)
-                .accessibilityHidden(true)
-            Text("Shuhari Premium")
-                .font(.title2.bold())
-            Text("L’IA en cuisine, sans compter.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Benefits
@@ -134,18 +124,19 @@ struct PremiumSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Theme.Spacing.xl)
         } else if offerList.isEmpty {
-            // Loaded and still nothing: no network, or the products are not
-            // available on this store. Say so rather than spin forever.
-            VStack(spacing: Theme.Spacing.s) {
-                Text("Les offres ne sont pas disponibles pour le moment.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button("Réessayer") { Task { await store?.refresh() } }
-                    .font(.subheadline)
-                    .disabled(store == nil)
+            HStack(spacing: 14) {
+                Image(systemName: "wifi.exclamationmark")
+                    .foregroundStyle(Carnet.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Offres indisponibles").font(.headline)
+                    Text("Réessaie dans un instant.")
+                        .font(.subheadline)
+                        .foregroundStyle(Carnet.muted)
+                }
+                Spacer()
             }
-            .padding(.vertical, Theme.Spacing.l)
+            .padding(16)
+            .background(Carnet.soft, in: .rect(cornerRadius: 18))
         } else {
             VStack(spacing: Theme.Spacing.s) {
                 ForEach(offerList) { offer in
@@ -163,24 +154,24 @@ struct PremiumSheet: View {
 
     private var subscribeBar: some View {
         VStack(spacing: Theme.Spacing.s) {
-            Button {
-                guard let store, let product = selectedProduct else { return }
-                Task { await store.purchase(product) }
-            } label: {
-                // A CTA that hits the network shows it, right where it was tapped.
-                if store?.isPurchasing == true {
-                    ProgressView().tint(.white)
-                } else {
-                    Text(subscribeLabel)
+            if offerList.isEmpty {
+                BandButton(
+                    title: "Réessayer",
+                    systemImage: "arrow.clockwise",
+                    isRunning: store?.isLoading == true,
+                    isEnabled: store?.isPurchasing != true
+                ) {
+                    guard let store else { return }
+                    Task { await store.refresh() }
                 }
+                .accessibilityIdentifier("retry-offers-button")
+            } else {
+                BandButton(title: subscribeLabel, isRunning: store?.isPurchasing == true) {
+                    guard let store, let product = selectedProduct else { return }
+                    Task { await store.purchase(product) }
+                }
+                .accessibilityIdentifier("subscribe-button")
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .frame(maxWidth: .infinity)
-            // Bound to the offers on screen, not to StoreKit: the gallery shows the
-            // sheet as a cook sees it, CTA included.
-            .disabled(offerList.isEmpty || store?.isPurchasing == true)
-            .accessibilityIdentifier("subscribe-button")
 
             Button("Restaurer mes achats") {
                 guard let store else { return }

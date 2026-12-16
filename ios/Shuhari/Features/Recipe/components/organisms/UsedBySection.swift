@@ -50,7 +50,7 @@ struct UsedBySection: View {
                     .accessibilityIdentifier("used-by-\(item.id)")
                 }
             } header: {
-                Text("Utilisée par")
+                SectionTitle("Utilisée par")
             }
         }
     }

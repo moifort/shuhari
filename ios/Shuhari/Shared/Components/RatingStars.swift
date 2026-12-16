@@ -14,7 +14,7 @@ struct RatingStars: View {
         HStack(spacing: 2) {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: star <= filled ? "star.fill" : "star")
-                    .foregroundStyle(star <= filled ? Color.yellow : Color(.tertiaryLabel))
+                    .foregroundStyle(star <= filled ? Carnet.rating : Color(.tertiaryLabel))
             }
         }
         .font(font)

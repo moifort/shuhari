@@ -21,10 +21,10 @@ struct StarRating: View {
                 Button {
                     selection = selection == star ? nil : star
                 } label: {
-                    Image(systemName: star <= filledStars ? "star.fill" : "star")
-                        .font(compact ? .body : .title3)
-                        .foregroundStyle(star <= filledStars ? Color.yellow : Color(.tertiaryLabel))
-                        .frame(minWidth: compact ? 30 : 40, minHeight: compact ? 30 : 32)
+                    Image(systemName: "star.fill")
+                        .font(compact ? .body : .title)
+                        .foregroundStyle(star <= filledStars ? Carnet.rating : Carnet.rule)
+                        .frame(minWidth: compact ? 30 : 40, minHeight: compact ? 30 : 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(star) étoile\(star > 1 ? "s" : "") sur 5")

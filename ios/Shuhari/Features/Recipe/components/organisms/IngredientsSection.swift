@@ -14,9 +14,9 @@ struct IngredientsSection: View {
     /// Names of ingredients changed vs the previous version — flagged with an
     /// orange dot. Empty (the default) renders exactly like the plain recipe sheet.
     var modified: Set<String> = []
-    /// Pulls the header up under the badge line above it — the plain recipe sheet's
-    /// compact look. False when a card sits above instead, which needs its own air.
-    var compactHeader: Bool = true
+    var showsSteps: Binding<Bool> = .constant(false)
+    var hasInstructions = false
+    @Binding var checked: Set<Int>
     /// The factor every quantity is rendered through, owned by the sheet so it dies
     /// with it.
     @Binding var scale: Double
@@ -35,9 +35,9 @@ struct IngredientsSection: View {
         // list shows no empty section, it is filled from the edit sheet.
         if !ingredients.isEmpty {
             Section {
-                grid
-            } header: {
                 header
+                    .listRowSeparator(.hidden)
+                if !showsSteps.wrappedValue { grid }
             }
         }
     }
@@ -46,6 +46,7 @@ struct IngredientsSection: View {
         IngredientsGrid(
             items: ingredients.map { ($0.name, QuantityScaling.scaled($0.quantity, by: scale)) },
             modified: modified,
+            checked: $checked,
             steppable: scalableRows,
             scaledRows: scale == resetsTo ? [] : scalableRows,
             onStep: { index, direction in
@@ -61,35 +62,71 @@ struct IngredientsSection: View {
         )
     }
 
-    // The header says when the list no longer shows the stored recipe: the factor
-    // badge and a reset, only once the factor leaves 1.
     private var header: some View {
-        HStack {
-            Text("Ingrédients")
-            Spacer()
-            if scale != resetsTo {
-                Text(QuantityScaling.factorLabel(scale))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.Status.changed)
-                Button("Réinitialiser") {
-                    scale = resetsTo
-                }
-                .font(.footnote)
-                .accessibilityIdentifier("ingredients-reset")
+        VStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { tabs; Spacer(minLength: 0); multiplier }
+                VStack(alignment: .leading, spacing: 10) { tabs; multiplier }
             }
+            if scale != resetsTo {
+                Button("Réinitialiser") { scale = resetsTo }
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityIdentifier("ingredients-reset")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            Rectangle().fill(Carnet.rule).frame(height: 1)
         }
-        .padding(.top, compactHeader ? -14 : 0)
+        .buttonStyle(.plain)
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 14) {
+            tab("Ingrédients", steps: false)
+            if hasInstructions { tab("Étapes", steps: true) }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func tab(_ title: String, steps: Bool) -> some View {
+        let active = showsSteps.wrappedValue == steps
+        return Button(title) { showsSteps.wrappedValue = steps }
+            .font(Carnet.serif(active ? 27 : 23))
+            .foregroundStyle(active ? Carnet.ink : Carnet.muted)
+            .frame(minHeight: 44)
+            .overlay(alignment: .bottom) {
+                if active { Rectangle().fill(Carnet.ink).frame(height: 2) }
+            }
+            .accessibilityAddTraits(active ? .isSelected : [])
+            .accessibilityIdentifier(steps ? "recipe-steps-tab" : "recipe-ingredients-tab")
+    }
+
+    @ViewBuilder private var multiplier: some View {
+        if !scalableRows.isEmpty {
+            HStack(spacing: 0) {
+                Button("Réduire", systemImage: "minus") { scale = max(0.25, scale - 0.25) }
+                    .disabled(scale <= 0.25)
+                    .frame(width: 38, height: 40)
+                Text(QuantityScaling.factorLabel(scale)).monospacedDigit()
+                Button("Augmenter", systemImage: "plus") { scale += 0.25 }
+                    .frame(width: 38, height: 40)
+            }
+            .labelStyle(.iconOnly)
+            .font(.subheadline.weight(.semibold))
+            .fixedSize()
+            .background(Carnet.soft, in: .capsule)
+        }
     }
 }
 
-/// A compact name/quantity grid: native `LabeledContent` rows (List/Form-friendly),
-/// the quantity monospaced and trailing. Primitive-first — takes `(name, quantity)`
-/// pairs, no domain struct.
+/// Each ingredient can be checked off independently. Tapping the name reveals
+/// its native stepper for adjustment in the ingredient's own unit.
 struct IngredientsGrid: View {
     let items: [(name: String, quantity: String)]
     /// Names to flag as changed. Empty (the default) keeps the exact plain-recipe-sheet
     /// `LabeledContent` layout — no leading dot, no shift.
     var modified: Set<String> = []
+    @Binding var checked: Set<Int>
+    @State private var adjusting: Int?
     /// Rows that grow a −/+ stepper — the ones whose quantity leads with a number.
     let steppable: Set<Int>
     /// Rows whose displayed quantity no longer matches the stored recipe — tinted
@@ -104,40 +141,51 @@ struct IngredientsGrid: View {
         }
     }
 
-    @ViewBuilder
     private func row(index: Int, item: (name: String, quantity: String)) -> some View {
-        if steppable.contains(index) {
-            Stepper {
-                label(index: index, item: item)
-            } onIncrement: {
-                onStep(index, 1)
-            } onDecrement: {
-                onStep(index, -1)
-            }
-            .accessibilityIdentifier("ingredient-stepper-\(index)")
-        } else if modified.isEmpty {
-            LabeledContent(item.name) {
+        let selected = checked.contains(index)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
                 quantity(item.quantity, index: index)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minWidth: 82, alignment: .leading)
+                if modified.contains(item.name) {
+                    Circle().fill(Theme.Status.changed).frame(width: 7, height: 7)
+                }
+                if steppable.contains(index) {
+                    Button {
+                        adjusting = adjusting == index ? nil : index
+                    } label: {
+                        Text(item.name).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityHint("Ajuster la quantité")
+                    .accessibilityIdentifier("ingredient-adjust-\(index)")
+                } else {
+                    Text(item.name).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Button {
+                    if selected { checked.remove(index) } else { checked.insert(index) }
+                } label: {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(selected ? Carnet.accent : Carnet.muted.opacity(0.55))
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel(item.name)
+                .accessibilityValue(selected ? "Coché" : "À préparer")
+                .accessibilityIdentifier("ingredient-check-\(index)")
             }
-        } else {
-            label(index: index, item: item)
-        }
-    }
-
-    /// The row's own content — name, then quantity — worn as is by a plain row and as
-    /// the label of a steppable one, so a version being resized keeps the dots saying
-    /// what it changes.
-    private func label(index: Int, item: (name: String, quantity: String)) -> some View {
-        HStack(spacing: modified.isEmpty ? Theme.Spacing.s : 10) {
-            if !modified.isEmpty {
-                Circle()
-                    .fill(modified.contains(item.name) ? Theme.Status.changed : .clear)
-                    .frame(width: 7, height: 7)
+            .strikethrough(selected)
+            .foregroundStyle(selected ? Carnet.muted : Carnet.ink)
+            .buttonStyle(.plain)
+            if adjusting == index {
+                Stepper("Ajuster la recette", onIncrement: { onStep(index, 1) }, onDecrement: { onStep(index, -1) })
+                    .font(.subheadline)
+                    .accessibilityIdentifier("ingredient-stepper-\(index)")
             }
-            Text(item.name)
-            Spacer(minLength: Theme.Spacing.s)
-            quantity(item.quantity, index: index)
         }
+        .listRowInsets(EdgeInsets(top: 2, leading: Carnet.margin, bottom: 2, trailing: 12))
     }
 
     private func quantity(_ text: String, index: Int) -> some View {
@@ -152,14 +200,14 @@ struct IngredientsGrid: View {
 #Preview("Facteur 1") {
     @Previewable @State var factor: Double = 1
     List {
-        IngredientsSection(ingredients: Fixtures.bourguignonV3.ingredients, scale: $factor)
+        IngredientsSection(ingredients: Fixtures.bourguignonV3.ingredients, checked: .constant([]), scale: $factor)
     }
 }
 
 #Preview("Facteur 0,7") {
     @Previewable @State var factor: Double = 0.7
     List {
-        IngredientsSection(ingredients: Fixtures.bourguignonV3.ingredients, scale: $factor)
+        IngredientsSection(ingredients: Fixtures.bourguignonV3.ingredients, checked: .constant([]), scale: $factor)
     }
 }
 
@@ -168,6 +216,7 @@ struct IngredientsGrid: View {
     List {
         IngredientsSection(
             ingredients: Fixtures.risottoV2.ingredients + [Ingredient(name: "Sel", quantity: "à goût")],
+            checked: .constant([]),
             scale: $factor
         )
     }
@@ -179,7 +228,7 @@ struct IngredientsGrid: View {
         IngredientsSection(
             ingredients: Fixtures.bourguignonV3.ingredients,
             modified: ["Vin rouge"],
-            compactHeader: false,
+            checked: .constant([]),
             scale: $factor
         )
     }

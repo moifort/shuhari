@@ -14,7 +14,7 @@ struct TagsEditSection: View {
             ForEach($draft.rows) { $row in
                 HStack(spacing: Theme.Spacing.m) {
                     iconMenu($row.icon)
-                    TextField("Tag", text: $row.label)
+                    TextField("Étiquette", text: $row.label)
                         .focused($focused, equals: row.id)
                         .submitLabel(.done)
                 }
@@ -22,16 +22,14 @@ struct TagsEditSection: View {
             .onDelete { draft.rows.remove(atOffsets: $0) }
             .onMove { draft.rows.move(fromOffsets: $0, toOffset: $1) }
             if !draft.isFull {
-                Button("Ajouter un tag", systemImage: "plus") {
+                Button("Ajouter une étiquette", systemImage: "plus") {
                     draft.add()
                     focused = draft.rows.last?.id
                 }
                 .accessibilityIdentifier("tag-add")
             }
-        } header: {
-            Text("Tags")
         } footer: {
-            Text("Dans la liste, seule l’icône d’un tag s’affiche : un tag sans icône ne se lit que sur la fiche.")
+            Text("Les icônes apparaissent dans le carnet. Le texte des étiquettes reste sur la fiche.")
         }
     }
 

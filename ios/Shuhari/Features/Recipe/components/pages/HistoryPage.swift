@@ -1,11 +1,7 @@
 import SwiftUI
 
-/// The version list, newest first, cut into month sections the way the library is —
-/// the body of the sheet the recipe sheet's bottom bar opens, dressed like the
-/// attempt sheet: a compact inline title and a close button, no subtitle (the recipe
-/// it belongs to sits right behind) and no hint. Rows are plain buttons, not links:
-/// picking a version hands it back to the caller, which closes the sheet and opens
-/// that version's recipe sheet — so no chevron is drawn.
+/// The version list with the recipe identity and a month heading for longer histories.
+/// Picking a row hands the version back to the recipe sheet.
 struct HistoryPage: View {
     let recipe: Recipe
     let onSelect: (_ versionNumber: Int) -> Void
@@ -36,7 +32,9 @@ struct HistoryPage: View {
     }
 
     var body: some View {
-        List {
+        CarnetList(title: "Versions") {
+            RecipeIdentity(recipe: recipe)
+                .listRowSeparator(.hidden)
             ForEach(monthGroups) { group in
                 Section {
                     ForEach(group.versions, id: \.number) { version in
@@ -55,15 +53,10 @@ struct HistoryPage: View {
                         .accessibilityIdentifier("version-row-v\(version.number)")
                     }
                 } header: {
-                    Text(group.label)
+                    BlockHeader(title: monthGroups.count == 1 ? "Historique" : group.label).textCase(nil)
                 }
             }
         }
-        .contentMargins(.top, 0, for: .scrollContent)
-        // Same chrome as the attempt sheet: a compact inline title over the list,
-        // the close button coming from the sheet itself.
-        .navigationTitle("Versions")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

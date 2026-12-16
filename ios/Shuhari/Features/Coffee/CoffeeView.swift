@@ -25,24 +25,26 @@ struct CoffeeView: View {
                     ContentUnavailableView("Erreur", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else {
                     HomePage(
-                        library: library.items,
+                        // A lens reads off the index, whole; the library pages in.
+                        library: library.lensRecipes ?? library.items,
                         // The sections follow the order: months under the date sort,
                         // methods otherwise — a single one when a method is picked.
                         libraryGrouping: library.sort == .lastModified ? .month : .method,
-                        libraryLoading: library.isLoading,
+                        libraryLoading: library.isLoading || library.isLensLoading,
                         libraryRefreshFailed: library.refreshFailed,
-                        libraryHasMore: library.hasMore,
+                        libraryHasMore: library.lens == .all && library.hasMore,
                         libraryLoadMoreFailed: library.loadMoreFailed,
                         title: "Café",
                         sortOptions: RecipeSortOption.coffee,
                         sort: $library.sort,
-                        facet: .method(selection: $library.method),
+                        facet: .method(lens: $library.lens, selection: $library.method),
                         search: .init(
                             text: $library.searchText,
                             entries: library.searchResults,
                             loading: library.isSearching
                         ),
-                        emptyFirstRunMessage: "Photographie une recette de café depuis l’onglet Importer — ou saisis-la.",
+                        emptyFirstRunTitle: "Ton premier café",
+                        emptyFirstRunMessage: "Ajoute une photo ou saisis les paramètres de ton café.",
                         onSettings: { showSettings = true },
                         onPrefetch: { library.prefetchIfNeeded(for: $0) },
                         onLoadMore: { await library.loadMore() },

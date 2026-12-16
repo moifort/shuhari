@@ -144,7 +144,7 @@ struct CoffeeParametersForm: View {
     }
 
     var body: some View {
-        Section("Café") {
+        CarnetSection(title: "Café") {
             suggesting("Café", $draft.beanName, vocabulary.beanNames, changedFrom?.beans.name)
                 .accessibilityIdentifier("coffee-bean-name-field")
             suggesting("Pays", $draft.country, vocabulary.countries, changedFrom?.beans.country)
@@ -176,7 +176,7 @@ struct CoffeeParametersForm: View {
                 .accessibilityIdentifier("coffee-dose-field")
         }
 
-        Section("Eau") {
+        CarnetSection(title: "Eau") {
             suggesting(
                 "Type d’eau", $draft.waterKind, vocabulary.waterKinds, changedFrom?.water.kind
             )
@@ -187,7 +187,7 @@ struct CoffeeParametersForm: View {
                 .accessibilityIdentifier("coffee-water-temperature-field")
         }
 
-        Section("Extraction") {
+        CarnetSection(title: "Extraction") {
             labelled("Mouture", $draft.grind, changedFrom?.extraction.grind)
                 .accessibilityIdentifier("coffee-grind-field")
             labelled("Temps", $draft.time, changedFrom?.extraction.time)
@@ -198,7 +198,7 @@ struct CoffeeParametersForm: View {
             .accessibilityIdentifier("coffee-yield-field")
         }
 
-        Section("Lait") {
+        CarnetSection(title: "Lait") {
             row {
                 Toggle("Boisson lactée", isOn: $draft.hasMilk)
             }
@@ -217,7 +217,7 @@ struct CoffeeParametersForm: View {
             }
         }
 
-        Section("Matériel") {
+        CarnetSection(title: "Matériel") {
             suggesting("Machine", $draft.machine, vocabulary.machines, changedFrom?.gear.machine)
                 .accessibilityIdentifier("coffee-machine-field")
             suggesting("Profil", $draft.profile, vocabulary.profiles, changedFrom?.gear.profile)

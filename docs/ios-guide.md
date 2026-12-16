@@ -7,7 +7,8 @@
 - **GraphQL via Apollo iOS** (not REST) — typed operations generated from `shared/schema.graphql`
 - **Firebase Auth + Sign in with Apple** (mono-user, but real auth)
 - **Sentry** (`sentry-cocoa`, SPM) for error reporting
-- Style: **Liquid Glass** — native iOS 26 components, no custom re-skins
+- Style: **Liquid Glass** — native iOS 26 components, no custom re-skins — worn by the
+  **Carnet** design (paper, ink, serif titles, photos full-bleed): see [The Carnet design](#the-carnet-design)
 
 Xcode project `ios/Shuhari.xcodeproj`, scheme `Shuhari`, bundle id `com.polyforms.shuhari.app`,
 team `46C337T7YN`. The project uses `fileSystemSynchronizedGroups`, so new files are picked up
@@ -38,7 +39,10 @@ ios/
     │       ├── {Feature}View.swift     # coordinator (navigation, API, sheets)
     │       ├── GraphQL/*.graphql       # hand-written operations for this feature
     │       └── components/{pages,organisms,molecules}/
+    ├── DebugFixtures/Photos/           # sample photos for the debug fixtures (never in Release)
     └── Shared/
+        ├── Carnet/                     # the Carnet design: palette, type, appearance, pictures, page grammar
+        ├── Photo.swift                 # PhotoRef, Cover, PhotoUpload (+ Photo+GraphQL.swift)
         ├── Components/                 # shared atoms (Chip, RatingBadge, TmxStepsList, …)
         ├── GraphQLClient.swift         # singleton ApolloClient
         ├── GraphQLHelpers.swift        # async fetch/perform bridges + nullable helpers
@@ -75,15 +79,15 @@ one question the filed order does not answer. On a `LibraryRow` the **heart repl
 one trailing mark per row: a favourite is ranked on its heart, so its rating beside it would be a
 number the order ignores.
 
-**Searching by title runs on the device.** `HomePage` is `.searchable`; its `Search` is
-primitive-first like the facet (`text` binding + `results`, `nil` while nothing is typed). The
-first character makes `LibraryStore` fetch the notebook's **index** (`recipeIndex(types:)` — every
-recipe of the tab, names only, one Firestore read) and `LibraryIndexEntry.matching` filters it
+**Searching by title runs on the device.** `HomePage`'s search button turns its head into a
+search field; its `Search` is primitive-first like the facet (`text` binding + `results`, `nil`
+while nothing is typed). The first character makes `LibraryStore` fetch the notebook's **index**
+(`recipeIndex(types:)` — every recipe of the tab as a library row, read off the recipe documents,
+one Firestore read) and `LibraryIndexEntry.matching` filters it
 locally on every keystroke: case- and accent-insensitive, titles starting with what was typed
 first, then the favourites. A paginated list cannot be searched past the pages it has loaded and
 Firestore cannot match "contains" — hence the index. It is dropped whenever the library reloads,
-and a result is a `LibrarySearchRow`: a name, what it is filed by and its heart, nothing a version
-holds.
+and a result is a `LibraryRow`. The same index feeds the Favoris and À tester lenses.
 
 **The tab decides the import flow.** The entry is shared, what it runs is not: launched from Café
 it reads the source as a coffee, from Cuisine as something cooked. `ContentView` derives an
@@ -362,7 +366,59 @@ struct ParamsGrid: View {
 
 The mapping from model to `Item` happens at the page/organism level.
 
-## Sheet toolbar CTAs — icons, never text
+## The Carnet design
+
+The app is a notebook: the validated Carnet board (`Carnet-Studio.html`, 77 screens in a light
+and a dark edition) is the visual spec, and `Shared/Carnet/` is what implements it.
+
+| Piece      | Where                                                                                                                                                                                                     | What it is                                                                                                                                                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Palette    | `CarnetTheme.swift` — `Carnet.paper`, `ink`, `muted`, `accent`, `accentFill`, `rating`, `line`, `rule`, `soft`, `sheet`, `highlight`, `bad`, `heart`                                                      | Dynamic colours: each one holds its light and its dark value, so a view never asks which theme it is in. `Theme.Status.attempt` and `.favorite` point at them.                                                                       |
+| Type       | `Carnet.serif(_:relativeTo:)`, `libraryTitle` (48), `pageTitle` (44), `sectionTitle` (29), `tileTitle` (22)                                                                                               | Iowan Old Style, shipped with iOS, scaled with Dynamic Type. `Carnet.installAppearance()` sets it on the navigation bars' titles.                                                                                                    |
+| Appearance | `Appearance.swift` — `AppAppearance`, `.carnetAppearance()` on the window root                                                                                                                            | Automatique / Clair / Sombre, chosen in Réglages and stored in the `appearance` user default.                                                                                                                                        |
+| Pictures   | `PhotoView.swift` — `PhotoView`, `CoverView`, `Haze`                                                                                                                                                      | A signed link, a debug sample or the paper placeholder. A decoded image is keyed by its URL in an in-memory cache with a 64 MiB cost limit. Generated covers carry “Image générée”. `Haze` blurs the picture behind a library title. |
+| Lists      | `CarnetList.swift` — `CarnetList`, `CarnetSection`                                                                                                                                                        | Flat native rows, an optional edge-to-edge picture, serif headings and fine rules. The same list supports swipe actions, editable fields and keyboard navigation.                                                                    |
+| Components | `CarnetComponents.swift` — `.carnetPage()`, `.carnetRow()`, `PageTitle`, `BlockHeader`, `PairRow`, `BandButton` / `.bandAction`, `GlassCircle`, `FacetTabs`, `RecipeFlag`, `RecipeIdentity`, `RemarkCard` | The page grammar: paper under every `List` / `Form`, serif headings over a rule, label–value lines, and the page's one primary action as a band at the bottom.                                                                       |
+
+The library (`HomePage`) hides the navigation bar and draws its own head: the serif title over
+the haze, a glass group (search, sort) and the settings circle, then the facet tabs — **Tout,
+Favoris, À tester**, then the courses or the brew methods. Favoris and À tester are lenses over
+the index (`LibraryStore.lens`), filtered on the device. Café adds three lenses over that same
+index. Espresso groups espresso and americano, Filtre groups V60, Chemex and drip, and Lait
+groups flat white, latte and cappuccino. The other brew methods and dish courses remain
+individual server facets. An unfiltered empty library can open the same import sheet as the
+trailing tab via `recipeImportPresented`. Empty filters only explain why there are no matches.
+The two first recipes open as tiles (`LibraryTile`), the rest as rows with a 78 pt
+cover (`LibraryRow`). The recipe sheet opens on `RecipeHero`: the cover full-bleed under the
+bar, the title in the serif, and the line "Version N ⌄ · ★ · filing · n à tester". Long
+filing labels wrap below the version rather than truncating the version selector.
+
+A recipe's picture is chosen by the server (`Recipe.cover`): the photo of the attempt it opens
+on, the recipe's own photo, then a generated illustration — the only one marked — and the
+placeholder when there is none. The sheet's hero follows the version on screen
+(`Recipe.heroCover(for:)`).
+
+The phone encodes two JPEGs for an attempt or recipe photo. The long edges are at most
+1600 and 480 **pixels**, independent of the screen scale. The encoder retries with lower
+quality if necessary and refuses a pair over the upload limits (3 MiB and 400 KiB).
+The two photographs bundled for sign-in and Premium are editorial artwork. They are never
+used as covers for recipes without a photo.
+
+**Theme from the launch line.** `-appearance dark`, `-appearance light` or `-appearance system`
+writes the `appearance` default for the session, gallery included:
+
+```bash
+xcrun simctl launch booted com.polyforms.shuhari.app -gallery cuisine -appearance dark
+```
+
+## The page's primary action — a band; sheet toolbars — icons
+
+A page's one primary action (Valider, Analyser) sits in a **band at the bottom**
+(`.bandAction(_:systemImage:isRunning:isEnabled:identifier:action:)`): full width, the accent
+fill, its label and its symbol, a spinner while the network works. The rest of a sheet's
+toolbar keeps the rule below.
+
+### Sheet toolbar CTAs — icons, never text
 
 A sheet's toolbar action buttons (`.cancellationAction`, `.confirmationAction`, or any
 `ToolbarItem` in a view presented via `.sheet`) **always** use an SF Symbol, **never** a text
@@ -423,9 +479,10 @@ Every component below page level **must** preview without a running server, fed 
 
 `Shared/DebugGallery.swift` (wrapped in `#if DEBUG`) renders any page with fixtures and no
 server/auth. `ShuhariApp` branches into it when the `gallery` UserDefault / `-gallery <screen>`
-launch argument is set (screens: `home`, `cuisine`, `recipe`, `recipe-tmx`, `history`, `attempt`,
-`execute`, `execute-tmx`, `capture`, `proposal`, `import-preview`, `import-preview-tmx`,
-`ai-thinking`, `root`).
+launch argument is set. Its screens are the 77 keys of the Carnet board, listed in
+`DebugGallery.screens` (an unknown key lists them on screen). The debug fixtures wear sample
+photos from the board (`DebugFixtures/Photos`, credits in `carnet-sample-credits.md`), excluded
+from Release builds by `EXCLUDED_SOURCE_FILE_NAMES = "carnet-sample-*"`.
 
 **After finishing any iOS task, launch the result in the simulator on your own** — never ask
 first. Once the code compiles: boot the simulator (iPhone 17, OS 26.2), install, then launch
@@ -468,15 +525,19 @@ its oven settings, its cautions and its tips. Nothing on `RecipeDetailPage` corr
 no "Modifier" in a section header, no menu entry per concern. A page that both reads and writes
 grows one entry point per field, and the same gesture ends up reachable three ways.
 
-The one thing the read sheet still moves is the **ephemeral resizing** of the quantities: a lens
+The dish sheet switches between the ingredient checklist and instructions. Checks survive
+switching tabs but clear when the cook changes version. Tapping the name of a scalable
+ingredient reveals its stepper. The header changes the recipe multiplier in quarter steps.
+No serving count is assumed.
+
+**Ephemeral resizing** of the quantities is a lens
 on what is stored, not a write. It holds on **every version the sheet shows** — the best-rated
 one, an attempt read back from the history, and a version still waiting to be cooked, which is
 the one a cook resizes most — and on **both worlds**: a dish is a ratio of its ingredients, a cup
 a ratio of its dose, water, yield and milk ([resizing a cup](#resizing-a-cup)). One factor per
 sheet (`RecipeDetailPage.scaleFactor`), whichever section reads it. Nothing is disguised by it:
 the `×0,75` badge, the tinted quantities and « Réinitialiser » all say what is on screen is no
-longer what the version stores. The corollary is that `IngredientsGrid` wears the change dots
-inside the stepper's label — resizing an iteration never costs the marks saying what it changes.
+longer what the version stores. The dots in `IngredientsGrid` stay beside changed ingredients even when the stepper is hidden.
 
 Three consequences worth holding on to:
 
@@ -547,9 +608,9 @@ picker, which needs the network), `-gallery link-candidates` (its list, offline)
 ## The coffee sheet — parameters, not ingredients
 
 A coffee has no ingredient list: `CoffeeParametersSection` takes the place of
-`IngredientsSection` on `RecipeDetailPage`. Five blocks — Café (with
+`IngredientsSection` on `RecipeDetailPage`. The extraction summary comes first, followed by the detailed parameters. The five blocks are Grains (with
 `"12 juin 2026 · J+14"`, the roast date and how long the beans rested), Eau, Extraction, Lait,
-Matériel — each disappearing entirely when nothing in it is filled in, per the rule above.
+Matériel. Each disappears entirely when nothing in it is filled in.
 
 A coffee has **no steps at all** — it is a set of dials, not a sequence of gestures — so no step
 section ever renders on one.
@@ -571,9 +632,9 @@ present on all rows of a proposal, absent from all rows everywhere else, per
 [the shared leading edge](swiftui-best-practices.md#every-row-of-a-form-shares-one-leading-edge).
 Nothing in the form draws that column itself.
 
-The leading header capsule on a coffee says **how it is brewed** (ESPRESSO, V60, FRENCH PRESS):
-the method is what identifies it. `RecipeHeaderBadges(methodLabel:methodIcon:)` — nil on anything
-else. The recipe type itself is never a badge — what a recipe wears is its
+The line under a coffee's title says **how it is brewed** (Espresso, V60, French press) ahead of
+its tags: the method is what identifies it. `RecipeHero(filing:)` takes the method's label first,
+then the tags' — the page builds it. The recipe type itself is never a badge — what a recipe wears is its
 [tags](#tags--the-badges-a-recipe-wears).
 
 ### Tags — the badges a recipe wears
@@ -582,16 +643,14 @@ A recipe's [tags](business-rules.md#tags--what-a-recipe-is-filed-under) are draw
 and both take `[TagBadge]` (label + optional `Image`, mapped by the page through `Tag.badge`) —
 never the domain `Tag`:
 
-- `LibraryRow(tags:)` closes the subtitle with **icon-only** compact `Chip`s, one per tag that
-  wears an icon; a tag without one is not drawn there.
-- `RecipeHeaderBadges(tags:)` shows every tag, icon and words, ahead of the version capsule, in a
-  `FlowLayout` so several tags fold onto a second line. The badges are the **header of an empty
-  `Section`**, not a row: a row is clipped to the list's rounded corners, which bite into the
-  capsules as soon as there are two lines of them.
+- `LibraryRow(tags:)` and `LibraryTile(tags:)` close the subtitle with the **icons** of the tags
+  that wear one; a tag without one is not drawn there.
+- `RecipeHero` names every tag by its words on the line under the title, after the version and
+  its rating.
 
 `TagIcon` (`Shared/Tag.swift`) is the design-facing twin of the server's closed icon set — it
 owns the drawing (SF Symbol, or the `thermomix` asset) and the French name the picker shows.
-Tags are edited in `RecipeEditSheet` through `TagsEditSection` (icon menu + text field per row,
+The Étiquettes row of `RecipeEditSheet` opens `TagsEditSection` (icon menu + text field per row,
 eight rows at most) and travel with the title and the course in the single `correctVersion` call.
 DebugGallery: `cuisine`, `recipe-thermomix`, `recipe-edit-thermomix`.
 
@@ -666,7 +725,9 @@ network; machine and grinder fall back to the closest earlier version that carri
 ## The oven section — `Features/Oven/`
 
 A cooked version that bakes carries an `OvenProfile`, and the recipe sheet renders it as its own
-section under the steps: mode, temperature, then how the cooking ends. **A probe replaces the
+row before the ingredients. It opens `OvenPage` with the programme, temperature and end
+condition. Starting still requires explicit confirmation. The sheet reports errors in place
+and shows the appliance’s own status while it runs. **A probe replaces the
 timer rather than joining it** — a probe cook shows "Sonde 63 °C" and no "Durée" row at all, so
 what ends the cooking is never ambiguous.
 
@@ -679,6 +740,9 @@ and `DishCategory` do.
 of a profile is the information, the same rule the coffee blocks follow.
 
 ### Editing it
+
+A recipe with a profile or copyable appliance settings shows the oven before its ingredients.
+Other dishes offer it after the steps. Toggling it never moves the section during an edit.
 
 `OvenProfileForm` is a section of the [edit sheet](#correcting-a-recipe--one-door-in), saved
 through `updateOvenProfile` — **in place, no version created**, exactly as
@@ -797,7 +861,7 @@ cooking without a timer counts up from its start instead.
 The pieces sit where each process can reach them. `ShuhariWidgets/` is a widget extension that
 only _draws_; `OvenActivity/` is a synchronized folder compiled into both targets — the
 `OvenActivityAttributes` the two processes agree through, the primitive-first `OvenActivityView`
-(which the `oven-activity` gallery screen also draws, and starts for real), and `OvenProgram`,
+(previewed in `-gallery oven-activity`, with `-startOvenActivity YES` to also start a system Live Activity), and `OvenProgram`,
 because the state carries the program's **technical symbol** and the widget translates it — the
 day the server pushes the updates, it speaks the schema's English symbols, never French.
 

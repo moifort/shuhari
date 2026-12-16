@@ -8,7 +8,7 @@ struct StepsEditSection: View {
     @Binding var draft: StepListDraft
 
     var body: some View {
-        Section("Étapes") {
+        CarnetSection(title: "Étapes") {
             ForEach(Array(draft.rows.enumerated()), id: \.element.id) { index, _ in
                 row(at: index)
             }

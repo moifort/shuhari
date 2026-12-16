@@ -10,6 +10,7 @@ import SwiftUI
 /// test — and how opening it cost a round trip.
 struct HistorySheet: View {
     let recipe: Recipe
+    var onRecord: (() -> Void)? = nil
     let onSelect: (_ versionNumber: Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +18,12 @@ struct HistorySheet: View {
     var body: some View {
         NavigationStack {
             HistoryPage(recipe: recipe, onSelect: onSelect)
+                .safeAreaInset(edge: .bottom) {
+                    if let onRecord {
+                        BandButton(title: "Noter l’essai", systemImage: "square.and.pencil", action: onRecord)
+                            .padding(.horizontal, 20)
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {
@@ -29,7 +36,7 @@ struct HistorySheet: View {
                     }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }

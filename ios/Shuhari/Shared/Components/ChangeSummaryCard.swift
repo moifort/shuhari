@@ -21,18 +21,22 @@ struct ChangeSummaryCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if let summary, !summary.isEmpty {
                         Text(summary)
-                            .font(.headline)
-                            .foregroundStyle(Theme.Status.changed)
+                            .font(Carnet.tileTitle)
+                            .foregroundStyle(Carnet.accent)
                     }
                     if let rationale, !rationale.isEmpty {
                         Text(rationale)
                             .font(.subheadline)
-                            .foregroundStyle(Theme.Status.changed.opacity(0.75))
+                            .foregroundStyle(Carnet.muted)
                     }
                 }
-                .padding(.vertical, 2)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(Carnet.soft, in: .rect(cornerRadius: 18))
             }
-            .listRowBackground(Theme.Status.changed.opacity(0.12))
+            .listRowSeparator(.hidden)
         }
     }
 }

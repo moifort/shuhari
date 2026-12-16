@@ -51,8 +51,6 @@ struct ExecuteFlowView: View {
     @State private var isSaving = false
     /// What the AI is doing, while it is doing it — nil when nothing is running.
     @State private var thinking: String?
-    /// Opens on the capture height, grows to `.large` for whichever proposal follows.
-    @State private var detent: PresentationDetent = Self.capture
     @State private var errorPresenter = ErrorPresenter()
     /// The ephemeral AI proposal, held in memory while the `.proposal` step is shown.
     @State private var proposal: Proposal?
@@ -96,15 +94,9 @@ struct ExecuteFlowView: View {
     /// The capture is the root; whichever proposal the form asked for follows it.
     private enum Step: Hashable { case proposal, tips }
 
-    /// The height the form opens at — 70% of the screen: the note, the change and the
-    /// remark with its photos are in view, the tips a scroll below, while the recipe
-    /// still shows behind. Neither stock detent does that: `.medium` opens on the
-    /// change alone, `.large` covers the recipe the form is talking about.
-    private static let capture = PresentationDetent.fraction(0.7)
-
     var body: some View {
         flow
-            .presentationDetents([Self.capture, .large], selection: $detent)
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
     }
 
@@ -151,6 +143,7 @@ struct ExecuteFlowView: View {
                 if let parameters = proposal.content.coffeeParameters {
                     CoffeeProposalPage(
                         proposal: proposal,
+                        cover: base.flatMap { recipe.heroCover(for: $0) },
                         nextVersionNumber: recipe.nextVersionNumber,
                         baseParameters: base?.content.coffeeParameters ?? parameters,
                         baseTips: base?.tips ?? [],
@@ -168,6 +161,7 @@ struct ExecuteFlowView: View {
                 } else {
                     ProposalPage(
                         proposal: proposal,
+                        cover: base.flatMap { recipe.heroCover(for: $0) },
                         nextVersionNumber: recipe.nextVersionNumber,
                         baseIngredients: base?.ingredients ?? [],
                         baseMiseEnPlace: base?.miseEnPlace ?? [],
@@ -187,6 +181,7 @@ struct ExecuteFlowView: View {
             }
         case .tips:
             TipsProposalPage(
+                identity: identity,
                 proposedTips: proposedTips,
                 baseTips: recipe.version(request.versionNumber)?.tips ?? [],
                 isWorking: isSavingTips,
@@ -196,8 +191,13 @@ struct ExecuteFlowView: View {
         }
     }
 
+    private var identity: RecipeIdentity? {
+        guard let recipe, let version = recipe.version(request.versionNumber) else { return nil }
+        return RecipeIdentity(title: recipe.title, subtitle: "Version \(version.number)", cover: recipe.heroCover(for: version))
+    }
+
     private var captureScreen: some View {
-        CapturePage(isSaving: isSaving) { capture in
+        CapturePage(identity: identity, isSaving: isSaving) { capture in
             Task { await submit(capture) }
         }
     }
@@ -247,7 +247,6 @@ struct ExecuteFlowView: View {
         chained = capture.remarks.isEmpty ? nil : capture
         proposalIsCooked = true
         // Grow first so the Siri loader fills the sheet.
-        detent = .large
         thinking = "L’IA écrit votre version…"
         defer { thinking = nil }
         do {
@@ -317,7 +316,6 @@ struct ExecuteFlowView: View {
     private func requestNextVersion(rating: Int?, remarks: String, tips: String, photo: PhotoUpload?) async {
         pendingAttempt = rating.map { Attempt(rating: $0, remarks: remarks, photo: photo) }
         // Grow first so the Siri loader fills the sheet.
-        detent = .large
         thinking = "L’IA imagine la prochaine version…"
         defer { thinking = nil }
         do {
@@ -355,7 +353,6 @@ struct ExecuteFlowView: View {
             guard await recordAttempt(rating: rating, photo: photo) else { return }
         }
         // Grow first so the Siri loader fills the sheet.
-        detent = .large
         thinking = "L’IA met en forme vos conseils…"
         defer { thinking = nil }
         do {
@@ -479,7 +476,6 @@ struct ExecuteFlowView: View {
     private func discardProposal() {
         guard !versionCreated else { return finish() }
         path = []
-        detent = Self.capture
         proposal = nil
         proposedTips = []
         pendingAttempt = nil

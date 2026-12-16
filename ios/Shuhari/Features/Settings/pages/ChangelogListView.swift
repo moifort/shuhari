@@ -5,6 +5,15 @@ struct ChangelogListView: View {
     @State private var error: String?
     @State private var isLoading = true
 
+    init() {}
+
+    #if DEBUG
+    init(galleryEntries: [ChangelogVersion]) {
+        _entries = State(initialValue: galleryEntries)
+        _isLoading = State(initialValue: false)
+    }
+    #endif
+
     var body: some View {
         Group {
             if isLoading {
@@ -14,14 +23,17 @@ struct ChangelogListView: View {
             } else if entries.isEmpty {
                 ContentUnavailableView("Aucune entrée", systemImage: "doc.text")
             } else {
-                List(entries) { entry in
-                    ChangelogEntryRow(version: entry.version, date: entry.date, notes: entry.notes)
+                CarnetList(title: "Nouveautés") {
+                    ForEach(entries) { entry in
+                        ChangelogEntryRow(version: entry.version, date: entry.date, notes: entry.notes)
+                            .listRowSeparator(.hidden)
+                    }
                 }
             }
         }
-        .navigationTitle("Version & changelog")
+        .background(Carnet.paper.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task { if isLoading { await load() } }
         .refreshable { await load() }
     }
 

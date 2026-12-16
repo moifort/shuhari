@@ -21,6 +21,7 @@ import SwiftUI
 /// of its own instead of the next version of the one it was proposed for — the change
 /// went far enough that it is another dish. The recipe it came from is left untouched.
 struct ProposalPage: View {
+    let cover: Cover?
     let proposal: Proposal
     let nextVersionNumber: Int
     /// The base version's content, to mark what the proposal changes.
@@ -74,11 +75,14 @@ struct ProposalPage: View {
     /// the prompt opens.
     @State private var draftRecipeTitle = ""
     @State private var askingRecipeTitle = false
+    @State private var pendingTitlePrompt: Bool
+    @Environment(\.scenePhase) private var scenePhase
     /// Height of one line of body text — the box the change dot centres itself in.
     @ScaledMetric(relativeTo: .body) private var bodyLineHeight: CGFloat = 20.5
 
     init(
         proposal: Proposal,
+        cover: Cover? = nil,
         nextVersionNumber: Int,
         baseIngredients: [Ingredient],
         baseMiseEnPlace: [String] = [],
@@ -87,10 +91,12 @@ struct ProposalPage: View {
         isWorking: Bool,
         suggestedRecipeTitle: String,
         isCreatingRecipe: Bool = false,
+        startOnRecipeTitle: Bool = false,
         onClose: @escaping () -> Void,
         onValidate: @escaping (_ edited: ProposalEdit) -> Void,
         onCreateRecipe: @escaping (_ edited: ProposalEdit, _ title: String) -> Void
     ) {
+        self.cover = cover
         self.proposal = proposal
         self.nextVersionNumber = nextVersionNumber
         self.baseIngredients = baseIngredients
@@ -103,6 +109,8 @@ struct ProposalPage: View {
         self.onClose = onClose
         self.onValidate = onValidate
         self.onCreateRecipe = onCreateRecipe
+        self._pendingTitlePrompt = State(initialValue: startOnRecipeTitle)
+        self._draftRecipeTitle = State(initialValue: startOnRecipeTitle ? suggestedRecipeTitle : "")
         self._ingredients = State(initialValue: proposal.content.ingredients.map {
             EditableIngredient(name: $0.name, quantity: $0.quantity)
         })
@@ -120,7 +128,11 @@ struct ProposalPage: View {
     }
 
     var body: some View {
-        List {
+        CarnetList(title: "Proposition", cover: cover) {
+            Label("Version \(nextVersionNumber) · \(suggestedRecipeTitle)", systemImage: "sparkles")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Carnet.accent)
+                .listRowSeparator(.hidden)
             ChangeSummaryCard(summary: proposal.changeSummary, rationale: proposal.rationale)
             if !ingredients.isEmpty {
                 ingredientsSection
@@ -139,8 +151,11 @@ struct ProposalPage: View {
                 tipsSection
             }
         }
+        .bandAction("Valider la version", systemImage: "checkmark", isRunning: isWorking,
+                    isEnabled: !busy, identifier: "validate-proposal-button") {
+            onValidate(currentProposal)
+        }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Proposition")
         .navigationBarTitleDisplayMode(.inline)
         // "Fermer" = discard the proposal (nothing is persisted); "Valider" = accept.
         // Hiding the back button makes Fermer own the leading slot and disables the
@@ -165,16 +180,13 @@ struct ProposalPage: View {
                 .disabled(busy)
                 .accessibilityIdentifier("create-recipe-from-proposal-button")
                 .accessibilityLabel("Nouvelle recette")
-
-                Button {
-                    onValidate(currentProposal)
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isWorking)
-                }
-                .disabled(busy)
-                .accessibilityIdentifier("validate-proposal-button")
-                .accessibilityLabel("Valider")
             }
+        }
+        // The gallery may launch before the window can present a system alert.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard pendingTitlePrompt, phase == .active else { return }
+            pendingTitlePrompt = false
+            askingRecipeTitle = true
         }
         .alert("Nouvelle recette", isPresented: $askingRecipeTitle) {
             TextField("Nom de la recette", text: $draftRecipeTitle)
@@ -197,7 +209,7 @@ struct ProposalPage: View {
     // MARK: - Ingredients
 
     private var ingredientsSection: some View {
-        Section("Ingrédients") {
+        CarnetSection(title: "Ingrédients") {
             ForEach($ingredients) { $ingredient in
                 HStack {
                     changeDot(ingredientDiffers(ingredient))
@@ -220,7 +232,7 @@ struct ProposalPage: View {
     /// other row. On a base version written before the section existed every line
     /// is new, and reads as such — the AI wrote the whole list, not a change.
     private var miseEnPlaceSection: some View {
-        Section("Mise en place") {
+        CarnetSection(title: "Mise en place") {
             ForEach($miseEnPlace) { $line in
                 HStack(alignment: .top, spacing: 12) {
                     changeDot(!baseMiseEnPlace.contains(line.text))
@@ -243,7 +255,7 @@ struct ProposalPage: View {
     /// number) beside the text column, so a wrapped line stays under the first
     /// line of text instead of running back to the row margin.
     private var stepsSection: some View {
-        Section("Étapes") {
+        CarnetSection(title: "Étapes") {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                 HStack(alignment: .top, spacing: 12) {
                     changeDot(stepDiffers(step))
@@ -275,7 +287,7 @@ struct ProposalPage: View {
     /// The proposed version's tips, editable like every other row: what the AI kept
     /// from the base version plus the advice it read in the remarks.
     private var tipsSection: some View {
-        Section("Conseils") {
+        CarnetSection(title: "Conseils") {
             ForEach($tips) { $tip in
                 HStack(alignment: .top, spacing: 12) {
                     changeDot(!baseTips.contains(tip.text))

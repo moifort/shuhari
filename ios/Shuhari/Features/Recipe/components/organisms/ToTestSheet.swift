@@ -2,12 +2,13 @@ import SwiftUI
 
 /// The to-cook list as a sheet over the recipe sheet: the versions an improvement
 /// asked for and that have not been cooked yet, newest first, cut into month sections
-/// like the history. Same chrome as the other two sheets the recipe sheet opens — a
-/// compact inline title and a close button.
+/// like the history. The bottom action opens that history after dismissal.
 ///
 /// Picking one hands its number back: the caller closes the sheet and opens that
 /// version's recipe sheet in the stack behind.
 struct ToTestSheet: View {
+    var identity: RecipeIdentity? = nil
+    var onHistory: (() -> Void)? = nil
     let versions: [RecipeVersion]
     let onSelect: (_ versionNumber: Int) -> Void
 
@@ -38,18 +39,13 @@ struct ToTestSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if versions.isEmpty {
-                    ContentUnavailableView {
-                        Label("Rien à tester", systemImage: "flask")
-                    } description: {
-                        Text("Demande une amélioration : la version proposée t’attendra ici.")
+            list
+                .safeAreaInset(edge: .bottom) {
+                    if let onHistory {
+                        BandButton(title: "Toutes les versions", systemImage: "clock.arrow.circlepath", action: onHistory)
+                            .padding(.horizontal, 20)
                     }
-                } else {
-                    list
                 }
-            }
-            .navigationTitle("À tester")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -61,12 +57,22 @@ struct ToTestSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
     private var list: some View {
-        List {
+        CarnetList(title: "À tester") {
+            identity?.listRowSeparator(.hidden)
+            if versions.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill").font(.largeTitle).foregroundStyle(Carnet.accent)
+                    SectionTitle("Tout est à jour")
+                    Text("Aucune version en attente.").font(.subheadline).foregroundStyle(Carnet.muted)
+                }
+                .frame(maxWidth: .infinity, minHeight: 220)
+                .listRowSeparator(.hidden)
+            }
             ForEach(monthGroups) { group in
                 Section {
                     ForEach(group.versions, id: \.number) { version in
@@ -87,7 +93,7 @@ struct ToTestSheet: View {
                         .accessibilityIdentifier("to-test-row-v\(version.number)")
                     }
                 } header: {
-                    Text(group.label)
+                    BlockHeader(title: monthGroups.count == 1 ? "Prochains essais" : group.label).textCase(nil)
                 }
             }
         }

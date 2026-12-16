@@ -19,9 +19,12 @@ struct LoadMoreRow: View {
                 }
                 .accessibilityIdentifier("load-more-retry")
             } else {
-                ProgressView()
-                    .accessibilityLabel(loadingLabel)
-                    .task { await onLoadMore() }
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(loadingLabel).font(.footnote)
+                }
+                .foregroundStyle(Carnet.muted)
+                .task { await onLoadMore() }
             }
             Spacer()
         }

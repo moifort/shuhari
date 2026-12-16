@@ -23,6 +23,7 @@ struct RecipePhotoEditSection: View {
     }
 
     var body: some View {
+        let pickerTitle = shown == nil ? "Choisir une photo" : "Changer la photo"
         Section {
             HStack(spacing: 14) {
                 PhotoView(photo: shown, thumbnail: true, placeholderSymbol: "photo")
@@ -33,7 +34,7 @@ struct RecipePhotoEditSection: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $item, matching: .images) {
-                        Label(shown == nil ? "Choisir une photo" : "Changer la photo", systemImage: "photo.on.rectangle")
+                        Label(pickerTitle, systemImage: "photo.on.rectangle")
                     }
                     .accessibilityIdentifier("recipe-photo-picker")
                     if CameraView.isAvailable {
@@ -51,7 +52,7 @@ struct RecipePhotoEditSection: View {
                 .disabled(isWorking)
             }
         } header: {
-            Text("Photo")
+            SectionTitle("Photo")
         } footer: {
             Text("La photo de ton dernier essai passe devant celle-ci.")
         }

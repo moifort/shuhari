@@ -2,11 +2,12 @@ import SwiftUI
 
 /// The editable import preview of something cooked: title, detected type and dish
 /// category, ingredients, mise en place, steps and the tips the AI found. Everything is adjustable
-/// before creating the recipe (v1). Presented inside the import review sheet — its
-/// actions live in the sheet toolbar (Fermer / Valider), not a bottom button.
+/// before creating the recipe (v1). Presented inside the import review sheet: Fermer
+/// sits in the sheet toolbar, Valider in the band at the bottom.
 /// A coffee has its own preview: it is a set of dials, not a method.
 struct ImportPreviewPage: View {
     let analysis: CookingImportAnalysis
+    let sourceImage: UIImage?
     let isSaving: Bool
     let onCancel: () -> Void
     let onSave: (CookingImportAnalysis) -> Void
@@ -28,11 +29,13 @@ struct ImportPreviewPage: View {
 
     init(
         analysis: CookingImportAnalysis,
+        sourceImage: UIImage? = nil,
         isSaving: Bool,
         onCancel: @escaping () -> Void,
         onSave: @escaping (CookingImportAnalysis) -> Void
     ) {
         self.analysis = analysis
+        self.sourceImage = sourceImage
         self.isSaving = isSaving
         self.onCancel = onCancel
         self.onSave = onSave
@@ -48,7 +51,9 @@ struct ImportPreviewPage: View {
     }
 
     var body: some View {
-        Form {
+        CarnetList(title: "Aperçu") {
+            RecipeIdentity(title: title, subtitle: "À vérifier", sourceImage: sourceImage)
+                .listRowSeparator(.hidden)
             Section {
                 LabeledContent {
                     TextField("Titre", text: $title)
@@ -82,7 +87,7 @@ struct ImportPreviewPage: View {
             }
 
             if !ingredients.isEmpty {
-                Section("Ingrédients") {
+                CarnetSection(title: "Ingrédients") {
                     ForEach($ingredients) { $ingredient in
                         HStack {
                             TextField("Ingrédient", text: $ingredient.name)
@@ -100,7 +105,7 @@ struct ImportPreviewPage: View {
             // What the AI read as readied before the first step — the cook's to
             // correct before saving: retype a line, swipe one away, add the one it
             // missed. Shown even empty, so a forgotten preparation can be written.
-            Section("Mise en place") {
+            CarnetSection(title: "Mise en place") {
                 ForEach(miseEnPlaceTexts.indices, id: \.self) { index in
                     TextField("Préparation", text: $miseEnPlaceTexts[index], axis: .vertical)
                         .lineLimit(1...6)
@@ -118,7 +123,7 @@ struct ImportPreviewPage: View {
                     stepRow(index)
                 }
             } header: {
-                Text("Étapes")
+                SectionTitle("Étapes")
             } footer: {
                 // The source caption closes the preview: it sits under the steps
                 // unless tips follow, in which case they are the last section.
@@ -133,14 +138,21 @@ struct ImportPreviewPage: View {
                             .accessibilityIdentifier("import-tip-field")
                     }
                 } header: {
-                    Text("Conseils")
+                    SectionTitle("Conseils")
                 } footer: {
                     sourceCaption
                 }
             }
         }
+        // The one action of the page, a band at the bottom (the Carnet grammar).
+        .bandAction(
+            "Valider",
+            systemImage: "checkmark",
+            isRunning: isSaving,
+            isEnabled: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            identifier: "save-recipe-button"
+        ) { onSave(edited) }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Aperçu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -149,16 +161,6 @@ struct ImportPreviewPage: View {
                 }
                 .disabled(isSaving)
                 .accessibilityLabel("Fermer")
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    onSave(edited)
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isSaving)
-                }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                .accessibilityLabel("Valider")
-                .accessibilityIdentifier("save-recipe-button")
             }
         }
     }

@@ -16,6 +16,7 @@ struct ImportComposer: View {
     /// Which world is being imported — it changes nothing but the words: a coffee
     /// is a bag and a machine screen, a recipe is a book page.
     var flow: ImportFlow = .cooking
+    var resumed = false
     let photos: [Photo]
     /// How many more photos may be attached — the row hides its add buttons at 0.
     let remainingSlots: Int
@@ -39,24 +40,51 @@ struct ImportComposer: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField(placeholder, text: $text, axis: .vertical)
-                    .lineLimit(4...10)
-                    .accessibilityIdentifier("import-text-field")
-                } footer: {
-                    Text(textFooter)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    PageTitle(title: flow == .coffee ? "Importer un café" : "Importer")
+                    if resumed {
+                        Label("Brouillon retrouvé", systemImage: "arrow.counterclockwise")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Carnet.soft, in: .rect(cornerRadius: 16))
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        BlockHeader(title: "Photos")
+                        photoRow
+                        if remainingSlots > 0 {
+                            HStack {
+                                if CameraView.isAvailable {
+                                    sourceButton("Appareil photo", icon: "camera", action: onAddFromCamera)
+                                        .accessibilityIdentifier("composer-add-camera")
+                                }
+                                sourceButton("Photothèque", icon: "photo.on.rectangle", action: onAddFromLibrary)
+                                    .accessibilityIdentifier("composer-add-library")
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        BlockHeader(title: "Texte ou lien")
+                        TextField(placeholder, text: $text, axis: .vertical)
+                            .lineLimit(4...10)
+                            .accessibilityIdentifier("import-text-field")
+                        Text(textFooter)
+                            .font(.footnote)
+                            .foregroundStyle(Carnet.muted)
+                    }
                 }
-
-                Section {
-                    photoRow
-                } header: {
-                    Text("Photos")
-                } footer: {
-                    Text(photoFooter)
-                }
+                .padding(.horizontal, Carnet.margin)
+                .padding(.bottom, 24)
             }
-            .navigationTitle(flow == .coffee ? "Saisir le café" : "Saisir la recette")
+            .carnetPage()
+            .bandAction(
+                "Analyser",
+                systemImage: "sparkles",
+                isEnabled: !isEmpty && !isLoadingPhoto,
+                identifier: "analyze-button",
+                action: onAnalyze
+            )
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
@@ -66,14 +94,6 @@ struct ImportComposer: View {
                     }
                     .accessibilityIdentifier("import-close-button")
                     .accessibilityLabel("Annuler")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(action: onAnalyze) {
-                        Image(systemName: "sparkles")
-                    }
-                    .disabled(isEmpty)
-                    .accessibilityIdentifier("analyze-button")
-                    .accessibilityLabel("Analyser")
                 }
             }
         }
@@ -89,13 +109,13 @@ struct ImportComposer: View {
             : "Ce texte complète les photos : ce qu’elles ne montrent pas, ou ce qu’elles disent de travers."
     }
 
-    private var photoFooter: String {
-        if remainingSlots == 0 { return "Maximum atteint." }
-        return photos.isEmpty
-            ? (flow == .coffee
-                ? "Photographie ton paquet ou l’écran de la machine — jusqu’à \(remainingSlots)."
-                : "Ajoute les pages d’un livre ou une capture d’écran — jusqu’à \(remainingSlots).")
-            : "Encore \(remainingSlots) possible\(remainingSlots > 1 ? "s" : "")."
+    private func sourceButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Carnet.soft, in: .capsule)
+        }
     }
 
     // MARK: - Photos
@@ -110,20 +130,10 @@ struct ImportComposer: View {
                     placeholder { ProgressView() }
                 }
                 if remainingSlots > 0 {
-                    addButton(
-                        systemImage: "photo.on.rectangle",
-                        label: "Choisir dans la bibliothèque",
-                        identifier: "composer-add-library",
-                        action: onAddFromLibrary
-                    )
-                    if CameraView.isAvailable {
-                        addButton(
-                            systemImage: "camera",
-                            label: "Prendre une photo",
-                            identifier: "composer-add-camera",
-                            action: onAddFromCamera
-                        )
+                    Button(action: onAddFromLibrary) {
+                        placeholder { Image(systemName: "plus").font(.title2) }
                     }
+                    .accessibilityLabel("Ajouter une photo")
                 }
             }
             .padding(.vertical, Theme.Spacing.xs)
@@ -134,7 +144,7 @@ struct ImportComposer: View {
         Image(uiImage: photo.image)
             .resizable()
             .scaledToFill()
-            .frame(width: 72, height: 72)
+            .frame(width: 108, height: 124)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.control))
             .overlay(alignment: .topTrailing) {
                 Button { onRemove(photo.id) } label: {
@@ -149,28 +159,14 @@ struct ImportComposer: View {
             .accessibilityIdentifier("composer-photo")
     }
 
-    private func addButton(
-        systemImage: String,
-        label: String,
-        identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            placeholder {
-                Image(systemName: systemImage)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
-    }
-
     private func placeholder<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         RoundedRectangle(cornerRadius: Theme.Radius.control)
-            .fill(.quaternary.opacity(0.5))
-            .frame(width: 72, height: 72)
+            .fill(Carnet.soft)
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control)
+                    .stroke(Carnet.rule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+            .frame(width: 108, height: 124)
             .overlay(content())
     }
 }

@@ -55,7 +55,7 @@ struct CoffeeParametersSection: View {
         /// The block the quantity is read in — where its badge and reset belong.
         var block: String {
             switch self {
-            case .dose: "Café"
+            case .dose: "Grains"
             case .water: "Eau"
             case .cupYield: "Extraction"
             case .milk: "Lait"
@@ -84,7 +84,8 @@ struct CoffeeParametersSection: View {
     }
 
     var body: some View {
-        block("Café", rows: [
+        extraction
+        block("Grains", rows: [
             Row("Café", item.beanName),
             Row("Pays", item.country),
             Row("Producteur", item.producer),
@@ -96,11 +97,6 @@ struct CoffeeParametersSection: View {
             Row("Quantité", item.waterAmount, .water),
             Row("Température", item.waterTemperature),
         ])
-        block("Extraction", rows: [
-            Row("Mouture", item.grind),
-            Row("Temps", item.time),
-            Row("En tasse", item.cupYield, .cupYield),
-        ])
         block("Lait", rows: [
             Row("Type", item.milkKind),
             Row("Quantité", item.milkAmount, .milk),
@@ -111,6 +107,37 @@ struct CoffeeParametersSection: View {
             Row("Profil", item.profile),
             Row("Moulin", item.grinder),
         ])
+    }
+
+    /// Read the extraction at a glance while retaining the adjustable yield.
+    @ViewBuilder private var extraction: some View {
+        let metrics = [
+            Row("En tasse", item.cupYield.map { QuantityScaling.scaled($0, by: factor) }),
+            Row("Temps", item.time),
+            Row("Mouture", item.grind),
+        ].filter { $0.value != nil }
+        if !metrics.isEmpty {
+            Section {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 12)], alignment: .leading) {
+                    ForEach(metrics, id: \.label) { metric in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(metric.label).font(.caption).foregroundStyle(Carnet.muted)
+                            Text(metric.value ?? "").font(Carnet.tileTitle).foregroundStyle(Carnet.ink)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.vertical, 8)
+                if let yield = item.cupYield, scale != nil, QuantityScaling.isScalable(yield) {
+                    DisclosureGroup("Ajuster le rendement") {
+                        adjustable("En tasse", quantity: .cupYield, stored: yield)
+                    }
+                    .font(.subheadline)
+                }
+            } header: {
+                header("Extraction")
+            }
+        }
     }
 
     /// "12 juin 2026 · J+14" — the roast date and how long the beans rested before
@@ -163,8 +190,8 @@ struct CoffeeParametersSection: View {
 
     @ViewBuilder
     private func header(_ title: String) -> some View {
-        HStack {
-            Text(title)
+        HStack(alignment: .firstTextBaseline) {
+            SectionTitle(title)
             if title == factorHost, factor != resetsTo {
                 Spacer()
                 Text(QuantityScaling.factorLabel(factor))

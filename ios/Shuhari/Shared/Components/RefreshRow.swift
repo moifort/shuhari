@@ -15,7 +15,9 @@ struct RefreshRow: View {
             Button {
                 Task { await onRetry() }
             } label: {
-                Label("Réessayer", systemImage: "arrow.clockwise")
+                Label("Actualisation impossible · Réessayer", systemImage: "arrow.clockwise")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Carnet.bad)
             }
             .accessibilityIdentifier("refresh-retry")
             Spacer()

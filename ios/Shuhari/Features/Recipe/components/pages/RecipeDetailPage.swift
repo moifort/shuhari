@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The recipe sheet, iOS Photos style: header badges (tags + version), the
-/// ingredients and the best-rated version step by step. Attempts live in the
+/// The recipe sheet, a notebook page: its picture full-bleed with the title in the
+/// serif over it (`RecipeHero`), the ingredients and the best-rated version step by
+/// step. Attempts live in the
 /// history. Navigation and mutations are owned by `RecipeDetailView`.
 ///
 /// It is a page to read: nothing on it corrects the recipe, and a section the
@@ -37,6 +38,8 @@ struct RecipeDetailPage: View {
     /// read-only.
     var onEditWeight: ((_ id: String) -> Void)? = nil
     var onUnlink: ((_ id: String) -> Void)? = nil
+    /// Opens every version — the "Version 3 ⌄" of the hero's line.
+    var onVersions: (() -> Void)? = nil
 
     /// The weight the sheet opens at: 1 on a recipe opened on its own, the link's
     /// weight on one opened from the recipe that uses it. It is what "Réinitialiser"
@@ -50,6 +53,12 @@ struct RecipeDetailPage: View {
     /// cook resizes, and the header says loudly enough (badge, tint, "Réinitialiser")
     /// that the list no longer reads as what the version stores.
     @State private var scaleFactor: Double = 1
+    @State private var showsSteps = false
+    @State private var checkedIngredients: Set<Int> = []
+
+    private var hasInstructions: Bool {
+        !displayedVersion.steps.isEmpty || !displayedVersion.miseEnPlace.isEmpty
+    }
 
     /// The version the recipe sheet presents: the focused attempt version when set,
     /// otherwise the recipe's `versionToOpen`.
@@ -59,47 +68,54 @@ struct RecipeDetailPage: View {
 
     var body: some View {
         List {
-            // The cautions of the version being read: they are carried from one
-            // iteration to the next, so the banner follows what is on screen.
-            WarningsBanner(warnings: displayedVersion.warnings)
-            header
-            changeCard
-            // What this recipe is made of, then what is made of it — both above the
-            // shopping list, because they say what the sheet below is part of.
-            LinkedRecipesSection(
-                items: linkedRecipes,
-                onOpen: { onOpenRelated?($0) },
-                onEditWeight: onEditWeight,
-                onUnlink: onUnlink
-            )
-            UsedBySection(items: usedBy, onOpen: { onOpenRelated?($0) })
+            hero
+            Group {
+                // The cautions of the version being read: they are carried from one
+                // iteration to the next, so the banner follows what is on screen.
+                WarningsBanner(warnings: displayedVersion.warnings)
+                changeCard
+                // What this recipe is made of, then what is made of it — both above the
+                // shopping list, because they say what the sheet below is part of.
+                LinkedRecipesSection(
+                    items: linkedRecipes,
+                    onOpen: { onOpenRelated?($0) },
+                    onEditWeight: onEditWeight,
+                    onUnlink: onUnlink
+                )
+                UsedBySection(items: usedBy, onOpen: { onOpenRelated?($0) })
 
-            // A coffee is set by parameters, everything else by an ingredient list.
-            // Both resize on the same factor: a cup is a ratio of dose, water, yield
-            // and milk exactly as a dish is a ratio of its ingredients.
-            if let parameters = displayedVersion.content.coffeeParameters {
-                CoffeeParametersSection(
-                    parameters: parameters,
-                    restDays: displayedVersion.restDays,
-                    scale: $scaleFactor,
-                    resetsTo: openedAt
-                )
-            } else {
-                IngredientsSection(
-                    ingredients: displayedVersion.ingredients,
-                    modified: modifiedIngredients,
-                    compactHeader: focusVersion == nil,
-                    scale: $scaleFactor,
-                    resetsTo: openedAt
-                )
+                // A coffee is set by parameters, everything else by an ingredient list.
+                // Both resize on the same factor: a cup is a ratio of dose, water, yield
+                // and milk exactly as a dish is a ratio of its ingredients.
+                if let parameters = displayedVersion.content.coffeeParameters {
+                    CoffeeParametersSection(
+                        parameters: parameters,
+                        restDays: displayedVersion.restDays,
+                        scale: $scaleFactor,
+                        resetsTo: openedAt
+                    )
+                } else {
+                    ovenSection
+                    if displayedVersion.ingredients.isEmpty {
+                        ReferenceVersionSection(version: displayedVersion, modified: modifiedSteps)
+                    } else {
+                        IngredientsSection(
+                            ingredients: displayedVersion.ingredients,
+                            modified: modifiedIngredients,
+                            showsSteps: $showsSteps,
+                            hasInstructions: hasInstructions,
+                            checked: $checkedIngredients,
+                            scale: $scaleFactor,
+                            resetsTo: openedAt
+                        )
+                        if showsSteps {
+                            ReferenceVersionSection(version: displayedVersion, modified: modifiedSteps)
+                        }
+                    }
+                }
+                TipsSection(tips: displayedVersion.tips)
             }
-            // An espresso is wholly described by its parameters: no empty "steps"
-            // section is rendered for it.
-            ReferenceVersionSection(version: displayedVersion, modified: modifiedSteps)
-            // The oven the version bakes in — absent entirely on a dish that never
-            // sees one, which is most of them.
-            ovenSection
-            TipsSection(tips: displayedVersion.tips)
+            .listRowBackground(Carnet.paper)
         }
         .listSectionSpacing(5)
         // The sheet opens at the weight it was reached at — the link's, or the
@@ -107,28 +123,37 @@ struct RecipeDetailPage: View {
         .onAppear { scaleFactor = openedAt }
         // The factor never survives a version switch: the sheet lands back on the
         // quantities it opened at, for whatever version it now shows.
-        .onChange(of: displayedVersion.number) { scaleFactor = openedAt }
-        .contentMargins(.top, 0, for: .scrollContent)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationBarTitleDisplayMode(.inline)
-        // The Photos-style centre pill: recipe title (bold) over its date, same small
-        // size, in a glass capsule.
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 1) {
-                    Text(recipe.title)
-                        .font(.footnote.bold())
-                        .lineLimit(1)
-                    Text(dateLabel)
-                        .font(.footnote)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, Theme.Spacing.l)
-                .padding(.vertical, Theme.Spacing.s)
-                .glassEffect(.regular, in: .capsule)
-                .accessibilityElement(children: .combine)
-            }
+        .onChange(of: displayedVersion.number) {
+            scaleFactor = openedAt
+            showsSteps = false
+            checkedIngredients.removeAll()
         }
+        // Flat rows on the paper, edge to edge — a notebook page, not grouped cards.
+        .listStyle(.grouped)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .carnetPage()
+        // The scroll surface extends underneath the two floating toolbar groups.
+        // Fade only the rows behind them, leaving both controls fully interactive.
+        .overlay {
+            VStack(spacing: 0) {
+                Spacer()
+                LinearGradient(
+                    stops: [
+                        .init(color: Carnet.paper.opacity(0), location: 0),
+                        .init(color: Carnet.paper.opacity(0.94), location: 0.53),
+                        .init(color: Carnet.paper, location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 116)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+        // The picture runs under the status bar and the glass buttons.
+        .ignoresSafeArea(edges: .top)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 
     // MARK: - Oven
@@ -139,6 +164,7 @@ struct RecipeDetailPage: View {
     private var ovenSection: some View {
         if let oven = displayedVersion.content.oven {
             OvenProfileSection(
+                identity: RecipeIdentity(recipe: recipe, version: displayedVersion),
                 item: .init(
                     // An assisted cooking is named by the dish it runs.
                     program: oven.program.label(assisted: oven.assisted),
@@ -168,13 +194,6 @@ struct RecipeDetailPage: View {
         return "Sélectionne « \(name) » sur l’écran du four."
     }
 
-    /// When the displayed version was last worked on, e.g. "12 juin 2025" — the date
-    /// follows the version shown, so switching versions changes it, and correcting a
-    /// version updates it.
-    private var dateLabel: String {
-        displayedVersion.updatedAt.formatted(.dateTime.day().month(.abbreviated).year())
-    }
-
     // MARK: - Change card
 
     // What the focused version changes and why — the very card the AI proposal
@@ -187,40 +206,27 @@ struct RecipeDetailPage: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Hero
 
-    // The badges + rating line: the header of an empty section, so it scrolls with the
-    // page and fades under the soft scroll edge like a row would — but a row is clipped
-    // to the list's rounded corners, which bite into the capsules as soon as the tags
-    // fold onto a second line. It sits right under the title pill in both
-    // modes — a focused version still says which tags, which number and how it was
-    // rated, before the card saying what it changes. The stars are the displayed
-    // version's own rating, not a recipe-wide average: a version never cooked shows none.
-    private var header: some View {
+    // The picture and the title, as the first row of the list so they scroll with the
+    // page; the row drops the insets and the card so the picture runs edge to edge. It
+    // follows the version on screen: its photo, its number, its rating (a version
+    // never cooked shows none) and the remark it was cooked with.
+    private var hero: some View {
         Section {
-        } header: {
-            HStack(alignment: .top) {
-                RecipeHeaderBadges(
-                    tags: recipe.tags.map(\.badge),
-                    versionNumber: displayedVersion.number,
-                    toTestCount: recipe.versionsToTest.count,
-                    methodLabel: recipe.method?.label,
-                    methodIcon: recipe.method?.iconImage
-                )
-                // The badges wrap: they take the width the stars leave.
-                .layoutPriority(1)
-                Spacer(minLength: Theme.Spacing.s)
-                if let rating = displayedVersion.rating {
-                    RatingStars(rating: Double(rating))
-                }
-            }
-            // A header dims and uppercases what it holds; the badges are neither a
-            // title nor a caption, and keep the look they have everywhere else.
-            .textCase(nil)
-            .foregroundStyle(Color.primary)
-            .padding(.top, Theme.Spacing.s)
-            .padding(.bottom, Theme.Spacing.m)
+            RecipeHero(
+                title: recipe.title,
+                cover: recipe.heroCover(for: displayedVersion),
+                versionNumber: displayedVersion.number,
+                rating: displayedVersion.rating,
+                filing: [recipe.method?.label].compactMap { $0 } + recipe.tags.map(\.label),
+                toTestCount: recipe.versionsToTest.count,
+                remark: focusVersion?.remarks,
+                onVersions: onVersions
+            )
             .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 }

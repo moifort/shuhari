@@ -12,6 +12,7 @@ struct ImportComposerSheet: View {
     /// Which world is being imported — the tab decided it, and it only changes the
     /// words the composer uses.
     let flow: ImportFlow
+    let resumed: Bool
     let onPick: (ImportInput) -> Void
 
     /// The server refuses more than this in one import (`MAX_IMPORT_PHOTOS`).
@@ -50,6 +51,7 @@ struct ImportComposerSheet: View {
         onPick: @escaping (ImportInput) -> Void
     ) {
         self.flow = flow
+        resumed = draft != nil
         self.onPick = onPick
         let photos = (draft?.photos ?? []).prefix(Self.maxPhotos)
         _rawText = State(initialValue: draft?.text ?? "")
@@ -60,6 +62,7 @@ struct ImportComposerSheet: View {
         ImportComposer(
             text: $rawText,
             flow: flow,
+            resumed: resumed,
             photos: attached.map { .init(id: $0.id, image: $0.image) },
             remainingSlots: Self.maxPhotos - attached.count,
             isLoadingPhoto: isLoadingPhoto,

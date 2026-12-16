@@ -6,22 +6,23 @@ struct LoginView: View {
     @State private var nonce: String = ""
     @State private var error: String?
     @State private var isSigningIn = false
-    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 96
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 32) {
-            Spacer()
+            CarnetArtwork(name: "carnet-24206109.jpg")
+                .ignoresSafeArea(edges: .top)
             VStack(spacing: 12) {
-                LiquidFlask(size: logoSize)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 Text("Shuhari")
-                    .font(.largeTitle.bold())
-                Text("Ton carnet d'expérimentation. Connecte-toi pour commencer.")
+                    .font(Carnet.serif(62, relativeTo: .largeTitle))
+                    .tracking(-2)
+                    .foregroundStyle(Carnet.ink)
+                Text("Ton carnet d’expérimentation.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Carnet.muted)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
-            Spacer()
             SignInWithAppleButton(.signIn) { request in
                 let raw = AppleNonce.random()
                 nonce = raw
@@ -30,11 +31,13 @@ struct LoginView: View {
             } onCompletion: { result in
                 Task { await handle(result) }
             }
-            .signInWithAppleButtonStyle(.black)
+            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+            .id(colorScheme)
             .frame(height: 50)
+            .clipShape(.capsule)
             // The Apple button takes no custom label: dim it and lay the spinner
             // over it so the sign-in round-trip is never a silent wait.
-            .overlay { if isSigningIn { ProgressView().tint(.white) } }
+            .overlay { if isSigningIn { ProgressView().tint(colorScheme == .dark ? .black : .white) } }
             .opacity(isSigningIn ? 0.6 : 1)
             .padding(.horizontal, 32)
             .disabled(isSigningIn)
@@ -47,6 +50,8 @@ struct LoginView: View {
             }
             Spacer().frame(height: 40)
         }
+        .frame(maxWidth: .infinity)
+        .background(Carnet.paper.ignoresSafeArea())
     }
 
     private func handle(_ result: Result<ASAuthorization, Error>) async {

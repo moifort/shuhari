@@ -8,7 +8,7 @@ struct TipsSection: View {
 
     var body: some View {
         if !tips.isEmpty {
-            Section("Conseils") {
+            Section {
                 ForEach(Array(tips.enumerated()), id: \.offset) { _, tip in
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "lightbulb")
@@ -18,6 +18,8 @@ struct TipsSection: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
+            } header: {
+                SectionTitle("Conseils")
             }
         }
     }

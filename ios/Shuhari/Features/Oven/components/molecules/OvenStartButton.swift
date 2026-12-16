@@ -14,7 +14,21 @@ struct OvenStartButton: View {
     var isStarting: Bool = false
     let onStart: () -> Void
 
-    @State private var confirming = false
+    @State private var confirming: Bool
+
+    init(
+        summary: String,
+        running: String? = nil,
+        isStarting: Bool = false,
+        startConfirming: Bool = false,
+        onStart: @escaping () -> Void
+    ) {
+        self.summary = summary
+        self.running = running
+        self.isStarting = isStarting
+        self.onStart = onStart
+        _confirming = State(initialValue: startConfirming)
+    }
 
     var body: some View {
         if let running {
@@ -22,13 +36,9 @@ struct OvenStartButton: View {
                 .foregroundStyle(.orange)
                 .accessibilityElement(children: .combine)
         } else {
-            Button { confirming = true } label: {
-                HStack {
-                    ActionIcon(systemImage: "play.circle.fill", isRunning: isStarting)
-                    Text("Lancer la cuisson")
-                }
+            BandButton(title: "Lancer la cuisson", systemImage: "oven", isRunning: isStarting) {
+                confirming = true
             }
-            .disabled(isStarting)
             .accessibilityIdentifier("start-oven-button")
             // Starting a cooking lights a heating element in an empty room: it is
             // never one tap away, and the dialog repeats the settings being sent.

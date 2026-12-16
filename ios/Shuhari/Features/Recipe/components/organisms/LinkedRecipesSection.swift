@@ -56,7 +56,7 @@ struct LinkedRecipesSection: View {
                     }
                 }
             } header: {
-                Text("Recettes liées")
+                SectionTitle("Recettes liées")
             }
         }
     }

@@ -12,6 +12,7 @@ struct ShuhariApp: App {
     init() {
         FirebaseApp.configure()
         startErrorReporting()
+        Carnet.installAppearance()
     }
 
     /// Release builds only. A crash from the simulator, the debug gallery or a UI
@@ -30,16 +31,21 @@ struct ShuhariApp: App {
     }
 
     var body: some Scene {
+        // Light, dark or the system's — `-appearance dark|light|system` on the
+        // launch line forces one for the session (see `AppAppearance`).
         WindowGroup {
-            #if DEBUG
-            if let screen = UserDefaults.standard.string(forKey: "gallery") {
-                DebugGallery(screen: screen)
-            } else {
+            Group {
+                #if DEBUG
+                if let screen = UserDefaults.standard.string(forKey: "gallery") {
+                    DebugGallery(screen: screen)
+                } else {
+                    AuthRoot()
+                }
+                #else
                 AuthRoot()
+                #endif
             }
-            #else
-            AuthRoot()
-            #endif
+            .carnetAppearance()
         }
     }
 }

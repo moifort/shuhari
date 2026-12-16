@@ -77,6 +77,7 @@ struct ImportReviewSheet: View {
 
     @Environment(SubscriptionStore.self) private var subscription
     @State private var phase: Phase = .analyzing
+    @State private var sourceImage: UIImage?
     @State private var isSaving = false
     @State private var showPremium = false
     @State private var errorPresenter = ErrorPresenter()
@@ -99,7 +100,8 @@ struct ImportReviewSheet: View {
 
     #if DEBUG
     /// Gallery/preview entry: show a phase frozen, with inert callbacks.
-    init(galleryPhase: Phase) {
+    init(galleryPhase: Phase, sourceImage: UIImage? = nil) {
+        _sourceImage = State(initialValue: sourceImage)
         input = .source(.text(""))
         flow = .cooking
         onCreated = { _ in }
@@ -120,7 +122,7 @@ struct ImportReviewSheet: View {
                     analyzingView
                         .transition(.opacity)
                 case .cookingForm(let analysis):
-                    ImportPreviewPage(analysis: analysis, isSaving: isSaving, onCancel: onCancel) { edited in
+                    ImportPreviewPage(analysis: analysis, sourceImage: sourceImage, isSaving: isSaving, onCancel: onCancel) { edited in
                         Task { await saveCooking(edited) }
                     }
                     .transition(.opacity)
@@ -128,6 +130,7 @@ struct ImportReviewSheet: View {
                     CoffeeImportPreviewPage(
                         analysis: analysis,
                         vocabulary: vocabulary,
+                        sourceImage: sourceImage,
                         isSaving: isSaving,
                         onCancel: onCancel
                     ) { edited in
@@ -149,6 +152,8 @@ struct ImportReviewSheet: View {
                 }
             }
             .animation(.easeInOut(duration: 0.35), value: phase)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Carnet.paper.ignoresSafeArea())
         }
         .sheet(isPresented: $showPremium) { PremiumSheet(store: subscription) }
         .errorAlert(errorPresenter)
@@ -164,109 +169,78 @@ struct ImportReviewSheet: View {
     // MARK: - Phases
 
     private var analyzingView: some View {
-        AIThinkingCard(message: "Analyse IA…")
-            .navigationTitle("Analyse")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { onCancel() } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel("Fermer")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                PageTitle(title: "Analyse").accessibilityIdentifier("import-analysis-title")
+                if let sourceImage {
+                    Color.clear.aspectRatio(1, contentMode: .fit)
+                        .overlay { Image(uiImage: sourceImage).resizable().scaledToFill() }
+                        .clipShape(.rect(cornerRadius: 28))
                 }
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("Analyse en cours…").font(.headline)
+                }
+                .foregroundStyle(Carnet.accent)
+                Text(flow == .coffee ? "Lecture des paramètres du café." : "Lecture des quantités et des indications de préparation.")
+                    .foregroundStyle(Carnet.muted)
             }
+            .padding(.horizontal, Carnet.margin)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { closeButton }
+    }
+
+    private var closeButton: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Fermer", systemImage: "xmark", action: onCancel)
+        }
     }
 
     private var failedView: some View {
-        ContentUnavailableView {
-            Label("Analyse impossible", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text("Réessaie ou ferme l’import.")
-        } actions: {
-            Button("Réessayer") { Task { await run() } }
-        }
-        .navigationTitle("Analyse")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { onCancel() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Fermer")
-            }
-        }
+        message("Analyse impossible", icon: "exclamationmark.triangle",
+                detail: "Réessaie avec la même source ou modifie ton import.")
     }
 
     private var nothingFoundView: some View {
-        ContentUnavailableView {
-            Label("Aucune recette détectée", systemImage: "text.magnifyingglass")
-        } description: {
-            Text("L’IA n’a rien trouvé à importer ici. Réessaie avec une photo plus nette ou une autre source.")
-        } actions: {
-            Button("Réessayer") { Task { await run() } }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .padding(.top, 44)
-        }
-        .navigationTitle("Analyse")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { onCancel() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Fermer")
-            }
-        }
+        message("Aucune recette détectée", icon: "magnifyingglass",
+                detail: "Essaie une photo plus nette ou colle le texte de la recette.")
     }
 
-    /// The monthly allowance is spent: no retry — it would refuse again — just
-    /// when the meters reset, and the way out that Premium is.
     private var quotaExhaustedView: some View {
-        ContentUnavailableView {
-            Label("Quota IA du mois épuisé", systemImage: "hourglass")
-        } description: {
-            Text("Tes imports IA du mois sont utilisés. Ils repartent à zéro le \(Self.renewalLabel).")
-        } actions: {
-            Button("Découvrir Premium") { showPremium = true }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .padding(.top, 44)
-        }
-        .navigationTitle("Analyse")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { onCancel() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Fermer")
-            }
-        }
+        message("Limite du mois atteinte", icon: "clock",
+                detail: "Tes imports IA repartent à zéro le \(Self.renewalLabel).", premium: true)
     }
 
-    /// A link on the free plan: point at the sources that stay open, and at the
-    /// subscription that opens this one.
     private var premiumRequiredView: some View {
-        ContentUnavailableView {
-            Label("L’import par lien est Premium", systemImage: "link")
-        } description: {
-            Text("Importe cette recette par photo ou en collant son texte — ou passe au Premium pour lire les pages web.")
-        } actions: {
-            Button("Découvrir Premium") { showPremium = true }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-                .padding(.top, 44)
-        }
-        .navigationTitle("Analyse")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button { onCancel() } label: {
-                    Image(systemName: "xmark")
-                }
-                .accessibilityLabel("Fermer")
+        message("Import par lien", icon: "lock",
+                detail: "La lecture des pages web est réservée à Premium. Tu peux aussi coller le texte ou importer une photo.", premium: true)
+    }
+
+    private func message(_ title: String, icon: String, detail: String, premium: Bool = false) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                PageTitle(title: "Analyse").accessibilityIdentifier("import-analysis-title")
+                Image(systemName: icon)
+                    .font(.title)
+                    .foregroundStyle(Carnet.accent)
+                    .frame(width: 76, height: 76)
+                    .background(Carnet.soft, in: .circle)
+                    .padding(.top, 84)
+                SectionTitle(title)
+                Text(detail).font(.subheadline).foregroundStyle(Carnet.muted)
+                Button("Modifier la source", action: onCancel)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
             }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Carnet.margin)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { closeButton }
+        .bandAction(premium ? "Découvrir Premium" : "Réessayer", systemImage: "arrow.right",
+                    identifier: premium ? "import-premium-button" : "import-retry-button") {
+            if premium { showPremium = true } else if !frozen { Task { await run() } }
         }
     }
 
@@ -308,7 +282,7 @@ struct ImportReviewSheet: View {
             phase = .premiumRequired
         } catch {
             minimumShown.cancel()
-            errorPresenter.message = reportError(error)
+            _ = reportError(error)
             phase = .failed
         }
     }
@@ -349,6 +323,11 @@ struct ImportReviewSheet: View {
     /// Encode the photos in parallel, off the main actor — a six-photo import
     /// would otherwise resize and compress them one after the other.
     private func encode(_ photos: [Data], text: String?) async -> ImportAPI.Source? {
+        if let first = photos.first {
+            sourceImage = await Task.detached(priority: .userInitiated) {
+                UIImage(data: first)?.resized(maxDimension: 800)
+            }.value
+        }
         let encoded = await Task.detached(priority: .userInitiated) {
             photos.compactMap { UIImage(data: $0)?.jpegBase64() }
         }.value

@@ -177,18 +177,34 @@ struct LibraryMonthGroup: Identifiable, Sendable {
     }
 }
 
-/// The two lenses a library tab offers over the whole of it, beside its course or
-/// method facets: the favourites, and the recipes with a version waiting to be cooked.
+/// Whole-index filters shared by the library tabs, plus the coffee method groups.
 enum LibraryLens: String, Sendable, CaseIterable {
     case all
     case favorites
     case toTest = "to-test"
+    case espressoGroup = "espresso-group"
+    case filterGroup = "filter-group"
+    case milkGroup = "milk-group"
+
+    func includes(_ row: LibraryRecipe) -> Bool {
+        switch self {
+        case .all: true
+        case .favorites: row.favorite
+        case .toTest: row.toTestCount > 0
+        case .espressoGroup: row.method == .espresso || row.method == .americano
+        case .filterGroup: row.method == .v60 || row.method == .chemex || row.method == .drip
+        case .milkGroup: row.method == .flatWhite || row.method == .latte || row.method == .cappuccino
+        }
+    }
 
     var label: String {
         switch self {
         case .all: "Tout"
         case .favorites: "Favoris"
         case .toTest: "À tester"
+        case .espressoGroup: "Espresso"
+        case .filterGroup: "Filtre"
+        case .milkGroup: "Lait"
         }
     }
 

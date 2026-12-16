@@ -89,10 +89,8 @@ struct OvenProfileForm: View {
     }
 
     var body: some View {
-        Section {
+        CarnetSection(title: "Four") {
             Toggle("Cuisson au four", isOn: $draft.enabled.animation())
-        } footer: {
-            Text("Désactive-le si le plat ne passe jamais au four.")
         }
 
         if let applianceSettings, applianceSettings.isCopyable {
@@ -114,7 +112,7 @@ struct OvenProfileForm: View {
         }
 
         if draft.enabled {
-            Section("Réglages") {
+            Section {
                 // A menu around an inline picker, not a bare Picker: a menu picker
                 // lays the selected row out on its own — icon a size up and half a
                 // row away from its title — and no modifier reaches inside it. Split

@@ -20,8 +20,17 @@ struct OvenProfileSection: View {
         var duration: String?
         /// The probe target, written out ("63 °C"). nil when there is no probe.
         var core: String?
+
+        var summary: String { "\(program) · \(settings)" }
+
+        var settings: String {
+            [temperature, duration, core.map { "sonde \($0)" }]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+        }
     }
 
+    var identity: RecipeIdentity? = nil
     let item: Item
     var big: Bool = false
     /// The connected oven's CTA. nil when this account owns no oven, and the section
@@ -41,72 +50,35 @@ struct OvenProfileSection: View {
         /// when it is idle.
         var running: String?
         var isStarting: Bool
+        /// Opens on the confirmation — the debug gallery's `oven-confirm`.
+        var confirming = false
+        var error: ErrorPresenter? = nil
         var onStart: () -> Void
     }
 
+    @State private var showsOven = false
+
     var body: some View {
-        Section {
-            // An HStack, not a Label: as a LabeledContent's value, a Label lays its
-            // icon out in a column of its own — half a row away from the title it
-            // belongs to. Here the symbol sits against its name and follows its size.
-            LabeledContent("Mode") {
-                HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: item.programIcon)
-                    Text(item.program)
-                        .multilineTextAlignment(.trailing)
+        Button { showsOven = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: item.programIcon).foregroundStyle(Carnet.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Four · \(item.program)").font(big ? .title3 : .headline)
+                    Text(start?.running ?? item.settings)
+                        .font(.subheadline)
+                        .foregroundStyle(Carnet.muted)
                 }
-                .font(valueFont)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Carnet.muted)
             }
-            .font(valueFont)
-            .accessibilityElement(children: .combine)
-
-            row("Température", item.temperature)
-            if let duration = item.duration { row("Durée", duration) }
-            // The probe replaces the clock rather than joining it, so it reads as
-            // what ends the cooking, not as one more number.
-            if let core = item.core { row("Sonde", core) }
-
-            if let start {
-                OvenStartButton(
-                    summary: summary,
-                    running: start.running,
-                    isStarting: start.isStarting,
-                    onStart: start.onStart
-                )
-            }
-
-            // Not a disabled button: there is nothing to wait for and nothing to
-            // switch on, so the row states the one thing left to do instead of
-            // dangling an action that will never become available.
-            if let onAppliance {
-                Label(onAppliance, systemImage: "hand.tap")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("oven-start-on-appliance")
-            }
-        } header: {
-            Text("Four")
+            .frame(minHeight: 48)
+            .contentShape(.rect)
         }
-    }
-
-    private var valueFont: Font { big ? .title3 : .body }
-
-    /// The profile in one line, for the start dialog: lighting a heating element is
-    /// never one tap away, the settings being sent are repeated first.
-    private var summary: String {
-        [item.program, item.temperature, item.duration, item.core.map { "sonde \($0)" }]
-            .compactMap { $0 }
-            .joined(separator: " · ")
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        LabeledContent(label) {
-            Text(value)
-                .font(valueFont)
-                .monospacedDigit()
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("oven-profile")
+        .sheet(isPresented: $showsOven) {
+            OvenPage(identity: identity, item: item, start: start, onAppliance: onAppliance)
         }
-        .font(valueFont)
-        .accessibilityElement(children: .combine)
     }
 }
 

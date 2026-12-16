@@ -34,9 +34,9 @@ final class ImportReviewSheetTest: XCTestCase {
         field.typeText("200 g de spaghetti, 100 g de pecorino")
         try app.buttons["analyze-button"].tapOrFail()
 
-        // The review sheet (analyzing phase) must appear — its nav bar is "Analyse".
+        // The review sheet (analyzing phase) must appear — its page title is "Analyse".
         XCTAssertTrue(
-            app.navigationBars["Analyse"].waitForExistence(timeout: 6),
+            app.staticTexts["import-analysis-title"].waitForExistence(timeout: 6),
             "The review sheet should appear after tapping Analyser"
         )
     }

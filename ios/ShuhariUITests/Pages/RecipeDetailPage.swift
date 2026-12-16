@@ -43,6 +43,9 @@ struct RecipeDetailPage {
     /// system labels (locale-dependent), so fall back on their order: minus left,
     /// plus right.
     func stepIngredient(_ index: Int, down: Bool) throws {
+        if !app.steppers["ingredient-stepper-\(index)"].exists {
+            try app.buttons["ingredient-adjust-\(index)"].tapOrFail()
+        }
         let stepper = try app.steppers["ingredient-stepper-\(index)"].waitOrFail()
         let label = down ? "Decrement" : "Increment"
         let button = stepper.buttons[label].exists

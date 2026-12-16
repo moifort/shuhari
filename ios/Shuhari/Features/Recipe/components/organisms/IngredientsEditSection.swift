@@ -33,7 +33,7 @@ struct IngredientsEditSection: View {
     // factor badge and reset the recipe sheet carries, so the two surfaces read alike.
     private var header: some View {
         HStack {
-            Text("Ingrédients")
+            SectionTitle("Ingrédients")
             if draft.factor != 1 {
                 Spacer()
                 Text(QuantityScaling.factorLabel(draft.factor))

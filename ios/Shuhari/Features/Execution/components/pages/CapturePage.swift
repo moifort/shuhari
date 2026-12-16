@@ -5,8 +5,9 @@ import SwiftUI
 /// rating, the change they made while cooking, what they would like improved, a photo
 /// of the result, and the tips worth keeping. Each field is optional and what is
 /// filled decides what happens — the flow routes, the page only collects. Validation
-/// lives in the top-right toolbar; the flow provides the close button.
+/// stays pinned at the bottom; the flow provides the close button.
 struct CapturePage: View {
+    var identity: RecipeIdentity? = nil
     let isSaving: Bool
     /// Emits the whole form in one value: five fields is past the point where a
     /// positional closure can be read at the call site.
@@ -41,85 +42,38 @@ struct CapturePage: View {
     @State private var showCamera = false
 
     var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                PageTitle(title: "Noter l’essai")
+                identity
                 StarRating(selection: $rating)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
-            .listRowBackground(Color.clear)
-
-            // What the cook did at the stove, as opposed to what they would like
-            // done next: it is written down as a version that already exists.
-            Section {
-                TextField(
-                    "Ex. : 10 g de sucre au lieu de 20, cuit 5 min de plus…",
-                    text: $change,
-                    axis: .vertical
-                )
-                .lineLimit(3...12)
-                .frame(minHeight: 60, alignment: .top)
-                .accessibilityIdentifier("change-field")
-            } header: {
-                Text("Changement")
-            } footer: {
-                Text("Ce que tu as changé en cuisinant : crée une nouvelle version, déjà faite.")
-            }
-
-            // Remarks and the photo share one block.
-            Section {
-                TextField("Ex. : trop amer, coule trop vite, manque de liant…", text: $remarks, axis: .vertical)
-                    .lineLimit(5...20)
-                    .frame(minHeight: 100, alignment: .top)
-                    .accessibilityIdentifier("remarks-field")
-
+                note("Changement", prompt: "Qu’as-tu changé cette fois-ci ?", value: $change, id: "change-field")
+                note("Amélioration", prompt: "Un goût, une texture à améliorer…", value: $remarks, id: "remarks-field")
                 photoRow
-            } header: {
-                Text("Amélioration")
-            } footer: {
-                Text("Une remarque demande la version suivante à l’IA.")
+                note("Conseils", prompt: "Une astuce à retenir…", value: $tips, id: "tips-field")
             }
-
-            // The advice worth keeping, which is not a change to make: it is
-            // reworded onto THIS version instead of asking for another one.
-            Section {
-                TextField(
-                    "Ex. : servir avec du riz, se congèle bien, sortir du frigo 1 h avant…",
-                    text: $tips,
-                    axis: .vertical
-                )
-                .lineLimit(3...12)
-                .frame(minHeight: 60, alignment: .top)
-                .accessibilityIdentifier("tips-field")
-            } header: {
-                Text("Conseils")
-            } footer: {
-                Text("Un conseil est retenu sur cette version, sans en créer une nouvelle.")
-            }
+            .padding(.horizontal, Carnet.margin)
+            .padding(.bottom, 16)
         }
-        .listSectionSpacing(.compact)
-        .contentMargins(.top, Theme.Spacing.s, for: .scrollContent)
+        .carnetPage()
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Remarque")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    onSave(
-                        Capture(
-                            rating: rating,
-                            change: trimmed(change),
-                            remarks: trimmed(remarks),
-                            tips: trimmed(tips),
-                            photo: photo?.upload
-                        )
-                    )
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isSaving)
-                }
-                .disabled(!hasSomethingToSay || isSaving)
-                .accessibilityIdentifier("save-attempt-button")
-                .accessibilityLabel("Valider")
-            }
+        .bandAction(
+            "Valider",
+            systemImage: "checkmark",
+            isRunning: isSaving,
+            isEnabled: hasSomethingToSay && !isLoadingPhoto,
+            identifier: "save-attempt-button"
+        ) {
+            onSave(
+                Capture(
+                    rating: rating,
+                    change: trimmed(change),
+                    remarks: trimmed(remarks),
+                    tips: trimmed(tips),
+                    photo: photo?.upload
+                )
+            )
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -135,6 +89,16 @@ struct CapturePage: View {
                 onClose: { showCamera = false },
                 showsFramingGuide: false
             )
+        }
+    }
+
+    private func note(_ title: String, prompt: String, value: Binding<String>, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            BlockHeader(title: title)
+            TextField(prompt, text: value, axis: .vertical)
+                .lineLimit(3...20)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(id)
         }
     }
 
@@ -162,11 +126,9 @@ struct CapturePage: View {
                 PhotoSlot { ProgressView() }
             } else {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    PhotoSlot {
-                        Image(systemName: "photo.on.rectangle")
-                            .font(.title3)
-                            .foregroundStyle(Color.accentColor)
-                    }
+                    Label("Ajouter une photo", systemImage: "photo.on.rectangle")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("photo-picker")
                 .accessibilityLabel("Choisir une photo")

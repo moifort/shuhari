@@ -11,7 +11,7 @@ final class IngredientScalingTest: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-gallery", "recipe"]
+        app.launchArguments = ["-gallery", "recipe-scaling"]
         app.launch()
     }
 

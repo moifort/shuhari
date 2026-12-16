@@ -42,7 +42,7 @@ struct QuotaSection: View {
                 .accessibilityIdentifier("discover-premium-button")
             }
         } header: {
-            Text("Abonnement")
+            SectionTitle("Abonnement")
         } footer: {
             if let renewsOn, !isPremium {
                 Text("Vos compteurs repartent à zéro le \(Self.renewalLabel(renewsOn)).")

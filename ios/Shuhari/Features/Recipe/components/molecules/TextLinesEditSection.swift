@@ -30,7 +30,7 @@ struct TextLinesEditSection: View {
             }
             .accessibilityIdentifier(addIdentifier)
         } header: {
-            Text(title)
+            SectionTitle(title)
         } footer: {
             if let footer { Text(footer) }
         }

@@ -7,7 +7,7 @@ enum Theme {
     enum Status {
         /// The attempt domain accent — the version in progress, AI proposals and
         /// the modifications they carry.
-        static let attempt = Color.orange
+        static let attempt = Carnet.rating
         /// A value that differs from the reference (diffs, deviations, highlights) —
         /// shares the attempt accent, since a modification is what an attempt is about.
         static let changed = Self.attempt
@@ -17,7 +17,7 @@ enum Theme {
         /// tab, kept apart from the Thermomix teal so the two never read alike.
         static let coffee = Color.brown
         /// A recipe kept as a favourite — the heart, wherever it appears.
-        static let favorite = Color.red
+        static let favorite = Carnet.heart
 
         /// Attempt rating thresholds: ≥ 4 high, 3 medium, ≤ 2 low.
         static func rating(_ rating: Int) -> Color {

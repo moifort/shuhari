@@ -9,8 +9,7 @@ struct ChangelogEntryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("v\(version)")
-                    .font(.headline)
+                SectionTitle("Version \(version)")
                 Spacer()
                 if let date {
                     Text(date.formatted(date: .abbreviated, time: .omitted))
@@ -19,10 +18,13 @@ struct ChangelogEntryRow: View {
                 }
             }
             ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
-                Label(note, systemImage: "circle.fill")
+                Label(note, systemImage: "sparkle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .labelStyle(ChangelogBulletStyle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Carnet.soft, in: .rect(cornerRadius: 16))
             }
         }
         .padding(.vertical, 4)
@@ -30,11 +32,11 @@ struct ChangelogEntryRow: View {
 }
 
 private struct ChangelogBulletStyle: LabelStyle {
-    @ScaledMetric(relativeTo: .footnote) private var bulletSize: CGFloat = 5
+    @ScaledMetric(relativeTo: .footnote) private var bulletSize: CGFloat = 14
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            configuration.icon.font(.system(size: bulletSize)).foregroundStyle(.tertiary)
+            configuration.icon.font(.system(size: bulletSize)).foregroundStyle(Carnet.accent)
             configuration.title
         }
     }

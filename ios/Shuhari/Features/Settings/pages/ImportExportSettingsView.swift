@@ -18,8 +18,20 @@ struct ImportExportSettingsView: View {
     @State private var working: Work?
     @State private var showImportConfirm = false
 
+    init(onDataReplaced: @escaping () async -> Void = {}) {
+        self.onDataReplaced = onDataReplaced
+    }
+
+    #if DEBUG
+    /// The debug gallery's `restore`: opens on the confirmation of an import.
+    init(galleryRestoring file: URL) {
+        _pendingImportURL = State(initialValue: file)
+        _showImportConfirm = State(initialValue: true)
+    }
+    #endif
+
     var body: some View {
-        Form {
+        CarnetList(title: "Mes données") {
             Section {
                 Button {
                     Task { await prepareExport() }
@@ -28,7 +40,7 @@ struct ImportExportSettingsView: View {
                 }
                 .disabled(working != nil)
             } header: {
-                Text("Exporter")
+                SectionTitle("Exporter")
             } footer: {
                 Text("Génère un fichier JSON contenant toutes tes recettes, versions et essais.")
             }
@@ -41,7 +53,7 @@ struct ImportExportSettingsView: View {
                 }
                 .disabled(working != nil)
             } header: {
-                Text("Importer")
+                SectionTitle("Importer")
             } footer: {
                 Text("Remplace l'intégralité de tes données par celles du fichier sélectionné. Cette action est irréversible.")
             }
@@ -53,7 +65,6 @@ struct ImportExportSettingsView: View {
                 Section { Text(error).foregroundStyle(.red) }
             }
         }
-        .navigationTitle("Importer / Exporter")
         .navigationBarTitleDisplayMode(.inline)
         .fileExporter(
             isPresented: $isExporting,

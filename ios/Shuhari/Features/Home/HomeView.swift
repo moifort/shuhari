@@ -24,18 +24,19 @@ struct HomeView: View {
                     ContentUnavailableView("Erreur", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else {
                     HomePage(
-                        library: library.items,
+                        // A lens reads off the index, whole; the library pages in.
+                        library: library.lensRecipes ?? library.items,
                         // The sections follow the order: months under the date sort,
                         // courses otherwise — a single one when a category is picked.
                         libraryGrouping: library.sort == .lastModified ? .month : .course,
-                        libraryLoading: library.isLoading,
+                        libraryLoading: library.isLoading || library.isLensLoading,
                         libraryRefreshFailed: library.refreshFailed,
-                        libraryHasMore: library.hasMore,
+                        libraryHasMore: library.lens == .all && library.hasMore,
                         libraryLoadMoreFailed: library.loadMoreFailed,
                         title: "Cuisine",
                         sortOptions: RecipeSortOption.cooking,
                         sort: $library.sort,
-                        facet: .course(selection: $library.category),
+                        facet: .course(lens: $library.lens, selection: $library.category),
                         search: .init(
                             text: $library.searchText,
                             entries: library.searchResults,

@@ -10,6 +10,7 @@ import SwiftUI
 /// here, so there is no "Nouvelle recette" way out either.
 struct TipsProposalPage: View {
     /// The merged list proposed by the AI.
+    let identity: RecipeIdentity?
     let proposedTips: [String]
     /// The version's current tips, to mark what the proposal changes.
     let baseTips: [String]
@@ -27,12 +28,14 @@ struct TipsProposalPage: View {
     @ScaledMetric(relativeTo: .body) private var bodyLineHeight: CGFloat = 20.5
 
     init(
+        identity: RecipeIdentity? = nil,
         proposedTips: [String],
         baseTips: [String],
         isWorking: Bool,
         onClose: @escaping () -> Void,
         onValidate: @escaping (_ tips: [String]) -> Void
     ) {
+        self.identity = identity
         self.proposedTips = proposedTips
         self.baseTips = baseTips
         self.isWorking = isWorking
@@ -42,7 +45,8 @@ struct TipsProposalPage: View {
     }
 
     var body: some View {
-        List {
+        CarnetList(title: "Conseils proposés", cover: identity?.cover) {
+            identity?.listRowSeparator(.hidden)
             Section {
                 ForEach($tips) { $tip in
                     HStack(alignment: .top, spacing: 12) {
@@ -57,8 +61,9 @@ struct TipsProposalPage: View {
                 Text("Vider un conseil le supprime.")
             }
         }
+        .bandAction("Garder ces conseils", systemImage: "checkmark", isRunning: isWorking,
+                    identifier: "validate-tips-button") { onValidate(currentTips) }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Conseils")
         .navigationBarTitleDisplayMode(.inline)
         // Same contract as the version proposal: hiding the back button makes Fermer
         // own the leading slot, so the only exits are an explicit decision.
@@ -71,16 +76,6 @@ struct TipsProposalPage: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("close-tips-proposal-button")
                 .accessibilityLabel("Fermer")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    onValidate(currentTips)
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isWorking)
-                }
-                .disabled(isWorking)
-                .accessibilityIdentifier("validate-tips-button")
-                .accessibilityLabel("Valider")
             }
         }
     }

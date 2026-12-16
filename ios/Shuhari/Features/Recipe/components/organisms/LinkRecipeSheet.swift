@@ -37,11 +37,10 @@ struct LinkRecipeSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Lier une recette")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Annuler") { dismiss() }
+                        Button("Annuler", systemImage: "xmark") { dismiss() }
                     }
                 }
                 .errorAlert(error)
@@ -63,7 +62,7 @@ struct LinkRecipeSheet: View {
             LinkCandidateList(
                 candidates: index
                     .filter { $0.id != excludedId }
-                    .map { LinkCandidateList.Item(id: $0.id, title: $0.title) },
+                    .map { LinkCandidateList.Item(id: $0.id, title: $0.title, cover: $0.cover, count: $0.versionCount) },
                 linkedIds: linkedIds,
                 onPick: { picked = Editing(recipeId: $0, scale: 1) }
             )
@@ -94,6 +93,8 @@ struct LinkCandidateList: View {
     struct Item: Identifiable, Sendable {
         let id: String
         let title: String
+        var cover: Cover? = nil
+        var count: Int? = nil
     }
 
     let candidates: [Item]
@@ -144,7 +145,7 @@ struct LinkCandidateList: View {
 
     var body: some View {
         let letters = letters
-        List {
+        CarnetList(title: "Lier une recette", subtitle: "Choisis une recette à intégrer dans cette préparation.") {
             if candidates.isEmpty {
                 ContentUnavailableView(
                     "Aucune autre recette",
@@ -178,9 +179,11 @@ struct LinkCandidateList: View {
 
     private func row(_ item: Item) -> some View {
         HStack(spacing: Theme.Spacing.s) {
-            // A button tints its label; a title to pick is still read as text.
-            Text(item.title)
-                .foregroundStyle(Color.primary)
+            RecipeIdentity(
+                title: item.title,
+                subtitle: linkedIds.contains(item.id) ? "Déjà liée" : item.count.map { "\($0) version\($0 > 1 ? "s" : "")" },
+                cover: item.cover
+            )
             Spacer(minLength: Theme.Spacing.s)
             if linkedIds.contains(item.id) {
                 Image(systemName: "checkmark")
@@ -208,6 +211,7 @@ private struct WeightStep: View {
             if let recipe {
                 LinkWeightForm(
                     title: recipe.title,
+                    cover: recipe.cover,
                     ingredients: recipe.ingredients.map { ($0.name, $0.quantity) },
                     initialScale: scale,
                     isLinking: error.isRunning,
@@ -233,6 +237,7 @@ private struct WeightStep: View {
 /// Primitive-first: `(name, quantity)` pairs, no domain struct, no network.
 struct LinkWeightForm: View {
     let title: String
+    let cover: Cover?
     let ingredients: [(name: String, quantity: String)]
     let initialScale: Double
     /// A CTA that hits the network shows it.
@@ -248,12 +253,14 @@ struct LinkWeightForm: View {
 
     init(
         title: String,
+        cover: Cover? = nil,
         ingredients: [(name: String, quantity: String)],
         initialScale: Double,
         isLinking: Bool = false,
         onConfirm: @escaping (_ scale: Double) -> Void
     ) {
         self.title = title
+        self.cover = cover
         self.ingredients = ingredients
         self.initialScale = initialScale
         self.isLinking = isLinking
@@ -269,7 +276,9 @@ struct LinkWeightForm: View {
     }
 
     var body: some View {
-        List {
+        CarnetList(title: "Quantités", cover: cover) {
+            RecipeIdentity(title: title, cover: cover)
+                .listRowSeparator(.hidden)
             Section {
                 if ingredients.isEmpty {
                     Text("Aucun ingrédient")
@@ -281,7 +290,7 @@ struct LinkWeightForm: View {
                 }
             } header: {
                 HStack {
-                    Text("Quantités utilisées ici")
+                    SectionTitle("Part utilisée")
                     Spacer()
                     if scale != 1 {
                         Text(QuantityScaling.factorLabel(scale))
@@ -296,23 +305,10 @@ struct LinkWeightForm: View {
                 Text("Écris la quantité voulue sur une ligne : tout le reste suit la proportion.")
             }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    focused = nil
-                    onConfirm(scale)
-                } label: {
-                    if isLinking {
-                        ProgressView()
-                    } else {
-                        Text("Lier")
-                    }
-                }
-                .disabled(isLinking)
-                .accessibilityIdentifier("confirm-link")
-            }
+        .bandAction("Lier la recette", systemImage: "link", isRunning: isLinking, identifier: "confirm-link") {
+            if let focused { commit(focused) }
+            focused = nil
+            onConfirm(scale)
         }
         // Leaving a line is what reads what was typed into it — there is no "OK" on
         // a quantity, and the −/+ of another line count as leaving.

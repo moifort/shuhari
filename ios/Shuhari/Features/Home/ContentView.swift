@@ -15,6 +15,19 @@ struct ContentView: View {
         case cooking, coffee, importEntry
     }
 
+    init() {}
+
+    #if DEBUG
+    private var galleryScreen: String?
+
+    init(galleryScreen: String) {
+        self.galleryScreen = galleryScreen
+        let tab: RootTab = galleryScreen.hasPrefix("coffee") ? .coffee : .cooking
+        _selectedTab = State(initialValue: tab)
+        _lastContentTab = State(initialValue: tab)
+    }
+    #endif
+
     @State private var selectedTab: RootTab = .cooking
     /// The tab to restore when the import sheet closes — where a cancelled import
     /// puts the user back.
@@ -52,15 +65,46 @@ struct ContentView: View {
         return .search
     }
 
+    @ViewBuilder private var cookingContent: some View {
+        #if DEBUG
+        if let galleryScreen {
+            CuisineGalleryScreen(
+                sort: galleryScreen == "cuisine-recent" ? .lastModified : .dishCategory,
+                searchText: galleryScreen == "cuisine-search" ? "ri" : "",
+                refreshFailed: galleryScreen == "cuisine-refresh-failed",
+                hasMore: galleryScreen == "cuisine-paginating",
+                loading: galleryScreen == "cuisine-loading",
+                empty: galleryScreen == "empty"
+            )
+        } else {
+            HomeView(importedRecipe: $importedRecipe)
+        }
+        #else
+        HomeView(importedRecipe: $importedRecipe)
+        #endif
+    }
+
+    @ViewBuilder private var coffeeContent: some View {
+        #if DEBUG
+        if let galleryScreen {
+            CoffeeGalleryScreen(sort: galleryScreen == "coffee-recent" ? .lastModified : .brewMethod)
+        } else {
+            CoffeeView(importedRecipe: $importedCoffee)
+        }
+        #else
+        CoffeeView(importedRecipe: $importedCoffee)
+        #endif
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Cuisine", systemImage: "frying.pan", value: RootTab.cooking) {
-                HomeView(importedRecipe: $importedRecipe)
+                cookingContent
             }
             .accessibilityIdentifier("tab-cooking")
 
             Tab("Café", systemImage: "cup.and.saucer", value: RootTab.coffee) {
-                CoffeeView(importedRecipe: $importedCoffee)
+                coffeeContent
             }
             .accessibilityIdentifier("tab-coffee")
 
@@ -71,6 +115,7 @@ struct ContentView: View {
             }
             .accessibilityIdentifier("tab-import")
         }
+        .environment(\.recipeImportPresented, $showImport)
         .tabBarMinimizeBehavior(.onScrollDown)
         .onChange(of: selectedTab) { _, newValue in
             if newValue == .importEntry {

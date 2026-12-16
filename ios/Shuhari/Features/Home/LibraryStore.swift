@@ -79,14 +79,47 @@ final class LibraryStore {
     /// The page keeps the order `sort` asks for — one course reads like that section
     /// of the whole library.
     var category: DishCategory? {
-        didSet { if oldValue != category { scheduleReload() } }
+        didSet {
+            if category != nil { lens = .all }
+            if oldValue != category { scheduleReload() }
+        }
     }
 
     /// Server-side brew-method facet, the coffee tab's counterpart of `category`.
     /// `nil` = every method. Keeps the order `sort` asks for, like `category`.
     var method: BrewMethod? {
-        didSet { if oldValue != method { scheduleReload() } }
+        didSet {
+            if method != nil { lens = .all }
+            if oldValue != method { scheduleReload() }
+        }
     }
+
+    /// A lens across the whole tab — its favourites, or the recipes with a version to
+    /// test — read off the index rather than paged from the server: the lens takes
+    /// the place of the course or method facet, never joins it.
+    var lens: LibraryLens = .all {
+        didSet {
+            guard oldValue != lens else { return }
+            if lens != .all {
+                category = nil
+                method = nil
+                if index == nil { loadIndex() }
+            }
+        }
+    }
+
+    /// The rows of the lens in force, in the order the tab is sorted on — `nil` under
+    /// `.all`, where the paginated library shows.
+    var lensRecipes: [LibraryRecipe]? {
+        guard lens != .all else { return nil }
+        let rows = (index ?? [])
+            .map(\.row)
+            .filter { lens.includes($0) }
+        return LibraryLens.ordered(rows, by: sort)
+    }
+
+    /// The lens is waiting on the index: an empty lens is not "nothing here" yet.
+    var isLensLoading: Bool { lens != .all && index == nil }
 
     /// What is typed in the search field. The first character fetches the index; the
     /// matching itself is local, so every keystroke after it answers at once.
@@ -98,6 +131,7 @@ final class LibraryStore {
     /// library shows), empty while the index is still on its way or matches nothing.
     var searchResults: [LibraryIndexEntry]? {
         guard !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        // Every row a lens or a search draws comes from the index.
         return LibraryIndexEntry.matching(searchText, in: index ?? [])
     }
 
@@ -297,7 +331,7 @@ final class LibraryStore {
         indexTask?.cancel()
         indexTask = nil
         index = nil
-        if !searchText.isEmpty { loadIndex() }
+        if !searchText.isEmpty || lens != .all { loadIndex() }
     }
 
     /// Keep the tab's opening page on disk — only when the library is showing exactly

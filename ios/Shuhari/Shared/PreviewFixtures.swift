@@ -188,6 +188,43 @@ enum Fixtures {
         versionToOpen: bourguignonV3
     )
 
+    // MARK: - Carnet cover recipe
+
+    static let spaghetti: Recipe = {
+        let versions = (1...4).map { number in
+            let time = date.addingTimeInterval(Double(number - 4) * 86400)
+            return RecipeVersion(
+                number: number, basedOn: number == 1 ? nil : number - 1,
+                change: number == 4 ? "Laisser compoter les tomates 10 minutes de plus." : nil,
+                why: number == 4 ? "Pour concentrer le goût de la sauce." : nil,
+                originKind: number == 1 ? .import : .aiProposal, originDetail: nil,
+                content: .dish(ingredients: [
+                    Ingredient(name: "Spaghetti", quantity: "200 g"),
+                    Ingredient(name: "Tomates cerises", quantity: "350 g"),
+                    Ingredient(name: "Burrata", quantity: "1"),
+                    Ingredient(name: "Ail", quantity: "2 gousses"),
+                    Ingredient(name: "Huile d’olive", quantity: "2 c. à s."),
+                    Ingredient(name: "Basilic", quantity: "8 feuilles"),
+                ], steps: [
+                    "Fais revenir l’ail dans l’huile d’olive. Ajoute les tomates et laisse compoter \(number == 4 ? 25 : 15) minutes.",
+                    "Fais cuire les spaghetti al dente et garde une louche d’eau de cuisson.",
+                    "Mélange les pâtes et la sauce. Hors du feu, ajoute la burrata et le basilic.",
+                ]),
+                tips: ["Garde une louche d’eau de cuisson pour lier la sauce.", "Répartis la burrata juste avant de servir."],
+                favorite: number == 3, recipeId: "spaghetti", toTest: number == 4,
+                rating: number == 4 ? nil : [2, 3, 5][number - 1],
+                remarks: number == 3 ? "Plus onctueux avec un peu d’eau de cuisson." : nil,
+                executedAt: number == 4 ? nil : time, createdAt: time, updatedAt: time
+            )
+        }
+        let photo = PhotoRef.bundled("carnet-24206109")
+        return Recipe(
+            id: "spaghetti", title: "Spaghetti à la burrata", type: .dish, category: .main,
+            tags: [Tag(label: "Italie")], favorite: true, versions: versions, bestRating: 5,
+            versionToOpen: versions[2], cover: Cover(source: .recipe, photo: photo), photo: photo
+        )
+    }()
+
     // MARK: - Ravioles (a recipe made of another recipe)
 
     /// The pasta dough, as the ravioli sheet reads it: its live title, the best rating
@@ -341,7 +378,7 @@ enum Fixtures {
     )
 
     /// The probe case: no timer at all, the cooking ends on a core temperature.
-    static let gigotV1 = RecipeVersion(
+    static let herbTartV1 = RecipeVersion(
         number: 1,
         basedOn: nil,
         change: nil,
@@ -350,34 +387,36 @@ enum Fixtures {
         originDetail: nil,
         content: .dish(
             ingredients: [
-                Ingredient(name: "Gigot d’agneau", quantity: "2 kg"),
-                Ingredient(name: "Ail", quantity: "6 gousses"),
-                Ingredient(name: "Romarin", quantity: "3 branches"),
+                Ingredient(name: "Pâte brisée", quantity: "1"),
+                Ingredient(name: "Épinards", quantity: "200 g"),
+                Ingredient(name: "Ricotta", quantity: "100 g"),
+                Ingredient(name: "Œufs", quantity: "3"),
+                Ingredient(name: "Herbes fraîches", quantity: "1 bouquet"),
             ],
             steps: [
-                "Piquer le gigot d’ail et de romarin.",
-                "Enfourner avec la sonde plantée au cœur.",
-                "Laisser reposer 15 min avant de trancher.",
+                "Garnir le moule de pâte et répartir les épinards égouttés.",
+                "Battre les œufs avec la ricotta et les herbes ciselées, puis verser sur les épinards.",
+                "Enfourner avec la sonde au centre de la garniture.",
             ],
-            oven: OvenProfile(program: .conventional, temperature: 160, duration: nil, core: 63)
+            oven: OvenProfile(program: .conventional, temperature: 170, duration: nil, core: 82)
         ),
-        recipeId: "gigot",
+        recipeId: "herb-tart",
         rating: 5,
-        remarks: "Rosé parfait.",
+        remarks: "Garniture bien prise.",
         executedAt: date.addingTimeInterval(-86_400),
         createdAt: date.addingTimeInterval(-86_400 * 2),
         updatedAt: date.addingTimeInterval(-86_400)
     )
 
-    static let gigot = Recipe(
-        id: "gigot",
-        title: "Gigot à la sonde",
+    static let herbTart = Recipe(
+        id: "herb-tart",
+        title: "Tarte aux herbes",
         type: .dish,
         category: .main,
         favorite: false,
-        versions: [gigotV1],
+        versions: [herbTartV1],
         bestRating: 5,
-        versionToOpen: gigotV1,
+        versionToOpen: herbTartV1,
         cover: sample(37271781, .illustration),
         illustration: .bundled("carnet-sample-37271781")
     )
@@ -604,7 +643,15 @@ enum Fixtures {
     static let freshImportV1 = RecipeVersion(
         number: 1, basedOn: nil, change: nil, why: nil, originKind: .import,
         originDetail: "Importée par photo",
-        content: .dish(ingredients: bourguignonIngredients, steps: bourguignonSteps),
+        content: .dish(ingredients: [
+            Ingredient(name: "Riz arborio", quantity: "180 g"),
+            Ingredient(name: "Bouillon", quantity: "400 ml"),
+            Ingredient(name: "Parmesan", quantity: "60 g"),
+        ], steps: [
+            "Fais nacrer le riz, puis verse le bouillon chaud louche par louche.",
+            "Hors du feu, ajoute le parmesan et mélange.",
+        ]),
+        tips: ["Prépare et pèse tous les ingrédients avant de commencer."],
         recipeId: "fresh-import",
         rating: nil,
         remarks: nil,
@@ -615,13 +662,15 @@ enum Fixtures {
 
     static let freshImport = Recipe(
         id: "fresh-import",
-        title: "Daube provençale",
+        title: "Risotto au parmesan",
         type: .dish,
         category: .main,
         favorite: false,
         versions: [freshImportV1],
         bestRating: nil,
-        versionToOpen: freshImportV1
+        versionToOpen: freshImportV1,
+        cover: sample(7883782, .recipe),
+        photo: .bundled("carnet-sample-7883782")
     )
 
     /// An import that recognised nothing: no ingredient, no step, no tip, no caution.
@@ -648,6 +697,12 @@ enum Fixtures {
         versions: [blankImportV1],
         bestRating: nil,
         versionToOpen: blankImportV1
+    )
+
+    static let spaghettiProposal = Proposal(
+        basedOn: 3, changeSummary: "Cuisson des tomates · 15 → 25 min",
+        rationale: "Une cuisson plus lente concentre les arômes de la sauce.",
+        content: spaghetti.versions[3].content, tips: spaghetti.versionToOpen.tips
     )
 
     // MARK: - Transient models
@@ -736,6 +791,11 @@ enum Fixtures {
             )
         ),
         tips: ["Rincer le filtre à l’eau chaude avant de doser."]
+    )
+
+    static let quicheAnalysis = CookingImportAnalysis(
+        title: "Quiche aux légumes", type: .dish, category: .main, ingredients: quicheIngredients,
+        steps: quicheSteps.map { ImportStep(text: $0, thermomix: .plain) }, sourceLabel: nil
     )
 
     static let importAnalysis = CookingImportAnalysis(
@@ -829,6 +889,12 @@ enum Fixtures {
     /// A page of library rows spanning both cooking types and a couple of months —
     /// backs the paginated notebook list in previews and the debug gallery.
     static let libraryRecipes = [
+        LibraryRecipe(id: "spaghetti", title: spaghetti.title, category: .main, favorite: true, versionCount: 4, toTestCount: 1, bestRating: 5, updatedAt: date.addingTimeInterval(-15 * 86400), cover: spaghetti.cover),
+        LibraryRecipe(id: "peas", title: "Velouté de petits pois", category: .starter, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: date.addingTimeInterval(-16 * 86400), cover: sample(8738014, .attempt)),
+        LibraryRecipe(id: "lemon", title: "Tarte au citron meringuée", category: .dessert, favorite: true, versionCount: 6, toTestCount: 1, bestRating: 5, updatedAt: date.addingTimeInterval(-18 * 86400), cover: Cover(source: .recipe, photo: .bundled("carnet-37174478"))),
+        LibraryRecipe(id: "salmon", title: "Saumon au sésame", category: .main, favorite: false, versionCount: 2, toTestCount: 0, bestRating: 5, updatedAt: date.addingTimeInterval(-20 * 86400), cover: sample(15716028, .recipe)),
+        LibraryRecipe(id: "chocolate", title: "Mi-cuit au chocolat", category: .dessert, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: date.addingTimeInterval(-21 * 86400), cover: sample(36183209, .recipe)),
+        LibraryRecipe(id: "tomato", title: "Tomates anciennes", category: .starter, favorite: false, versionCount: 2, toTestCount: 1, bestRating: 4, updatedAt: date.addingTimeInterval(-22 * 86400), cover: sample(32981292, .recipe)),
         LibraryRecipe(id: "ravioli", title: "Ravioles aux champignons", category: .main, favorite: true, versionCount: 3, toTestCount: 1, bestRating: 5, updatedAt: Date(), cover: sample(34511608, .attempt)),
         LibraryRecipe(id: "quiche", title: "Quiche aux légumes", category: .main, tags: [Tag(label: "Au four", icon: .oven)], favorite: false, versionCount: 2, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-86_400), cover: sample(5852247, .recipe)),
         LibraryRecipe(id: "risotto-cepes", title: "Risotto aux cèpes", category: .main, tags: [Tag(label: "Thermomix", icon: .thermomix)], favorite: false, versionCount: 2, toTestCount: 1, bestRating: 4, updatedAt: Date().addingTimeInterval(-3 * 86_400), cover: sample(28442559, .attempt)),

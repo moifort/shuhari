@@ -15,6 +15,19 @@ enum DishCategory: String, CaseIterable, Sendable, Codable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The course as a library tab names it — the recipes it holds ("Plats").
+    var pluralLabel: String {
+        switch self {
+        case .starter: "Entrées"
+        case .main: "Plats"
+        case .dessert: "Desserts"
+        case .soup: "Soupes"
+        case .sauce: "Sauces"
+        case .baking: "Boulangerie"
+        case .drink: "Boissons"
+        }
+    }
+
     var label: String {
         switch self {
         case .starter: "Entrée"

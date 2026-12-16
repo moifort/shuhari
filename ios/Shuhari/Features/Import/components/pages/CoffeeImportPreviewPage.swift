@@ -13,6 +13,7 @@ struct CoffeeImportPreviewPage: View {
     /// machine and grinder the cook used most recently, since neither changes from
     /// one cup to the next.
     var vocabulary: CoffeeVocabulary = .empty
+    let sourceImage: UIImage?
     let isSaving: Bool
     let onCancel: () -> Void
     let onSave: (CoffeeImportAnalysis) -> Void
@@ -25,12 +26,14 @@ struct CoffeeImportPreviewPage: View {
     init(
         analysis: CoffeeImportAnalysis,
         vocabulary: CoffeeVocabulary = .empty,
+        sourceImage: UIImage? = nil,
         isSaving: Bool,
         onCancel: @escaping () -> Void,
         onSave: @escaping (CoffeeImportAnalysis) -> Void
     ) {
         self.analysis = analysis
         self.vocabulary = vocabulary
+        self.sourceImage = sourceImage
         self.isSaving = isSaving
         self.onCancel = onCancel
         self.onSave = onSave
@@ -51,7 +54,9 @@ struct CoffeeImportPreviewPage: View {
     }
 
     var body: some View {
-        Form {
+        CarnetList(title: "Aperçu") {
+            RecipeIdentity(title: title, subtitle: "À vérifier", sourceImage: sourceImage)
+                .listRowSeparator(.hidden)
             Section {
                 LabeledContent {
                     TextField("Titre", text: $title)
@@ -82,7 +87,7 @@ struct CoffeeImportPreviewPage: View {
                             .accessibilityIdentifier("import-tip-field")
                     }
                 } header: {
-                    Text("Conseils")
+                    SectionTitle("Conseils")
                 } footer: {
                     sourceCaption
                 }
@@ -90,8 +95,15 @@ struct CoffeeImportPreviewPage: View {
                 Section { EmptyView() } footer: { sourceCaption }
             }
         }
+        // The one action of the page, a band at the bottom (the Carnet grammar).
+        .bandAction(
+            "Valider",
+            systemImage: "checkmark",
+            isRunning: isSaving,
+            isEnabled: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            identifier: "save-recipe-button"
+        ) { onSave(edited) }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Aperçu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -100,16 +112,6 @@ struct CoffeeImportPreviewPage: View {
                 }
                 .disabled(isSaving)
                 .accessibilityLabel("Fermer")
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    onSave(edited)
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isSaving)
-                }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)
-                .accessibilityLabel("Valider")
-                .accessibilityIdentifier("save-recipe-button")
             }
         }
     }

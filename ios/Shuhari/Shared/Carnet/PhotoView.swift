@@ -7,10 +7,16 @@ private final class PictureCache: @unchecked Sendable {
     static let shared = PictureCache()
     private let images = NSCache<NSURL, UIImage>()
 
-    init() { images.countLimit = 200 }
+    init() {
+        images.countLimit = 200
+        images.totalCostLimit = 64 * 1024 * 1024
+    }
 
     func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
-    func store(_ image: UIImage, for url: URL) { images.setObject(image, forKey: url as NSURL) }
+    func store(_ image: UIImage, for url: URL) {
+        let cost = image.cgImage.map { $0.height * $0.bytesPerRow } ?? 0
+        images.setObject(image, forKey: url as NSURL, cost: cost)
+    }
 
     func load(_ url: URL) async -> UIImage? {
         if let cached = image(for: url) { return cached }
@@ -35,14 +41,19 @@ struct PhotoView: View {
     /// says what it stands for.
     var placeholderSymbol: String? = nil
 
-    @State private var loaded: UIImage?
+    @State private var loaded: (url: URL, image: UIImage)?
+
+    private var currentImage: UIImage? {
+        guard let url else { return bundled }
+        return loaded?.url == url ? loaded?.image : PictureCache.shared.image(for: url)
+    }
 
     private var url: URL? { thumbnail ? (photo?.thumbnailURL ?? photo?.url) : photo?.url }
 
     var body: some View {
         Color.clear
             .overlay {
-                if let image = loaded ?? bundled ?? url.flatMap(PictureCache.shared.image(for:)) {
+                if let image = currentImage {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
@@ -53,9 +64,9 @@ struct PhotoView: View {
             }
             .clipped()
             .task(id: url) {
-                guard let url, PictureCache.shared.image(for: url) == nil else { return }
-                let image = await PictureCache.shared.load(url)
-                withAnimation(.easeOut(duration: 0.2)) { loaded = image }
+                loaded = nil
+                guard let url, let image = await PictureCache.shared.load(url), !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.2)) { loaded = (url, image) }
             }
             .accessibilityHidden(true)
     }
@@ -83,6 +94,17 @@ struct PhotoView: View {
     }
 }
 
+struct GeneratedPhotoLabel: View {
+    var body: some View {
+        Label("Image générée", systemImage: "sparkles")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .glassEffect(.regular, in: .capsule)
+            .accessibilityIdentifier("cover-illustration-mark")
+    }
+}
+
 /// A recipe's cover — its photo, or the placeholder — with a discreet mark when the
 /// picture is a generated illustration: an illustration is never passed off as a
 /// photo of something cooked.
@@ -90,7 +112,7 @@ struct CoverView: View {
     let cover: Cover?
     var thumbnail = true
     var placeholderSymbol: String? = nil
-    /// Where the "Illustration" mark sits — tiles and heroes show it, a 78 pt row
+    /// Where the generated image mark sits — tiles and heroes show it, a 78 pt row
     /// thumbnail is too small for words and shows a pictogram.
     var markStyle: MarkStyle = .label
 
@@ -109,20 +131,13 @@ struct CoverView: View {
     private var mark: some View {
         switch markStyle {
         case .label:
-            Label("Illustration", systemImage: "paintbrush.pointed")
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .glassEffect(.regular, in: .capsule)
-                .accessibilityIdentifier("cover-illustration-mark")
-                .accessibilityLabel("Illustration générée")
-                .accessibilityHidden(false)
+            GeneratedPhotoLabel()
         case .icon:
-            Image(systemName: "paintbrush.pointed")
+            Image(systemName: "sparkles")
                 .font(.caption2.weight(.semibold))
                 .padding(5)
                 .glassEffect(.regular, in: .circle)
-                .accessibilityLabel("Illustration générée")
+                .accessibilityLabel("Image générée")
         case .none:
             EmptyView()
         }
@@ -170,3 +185,27 @@ struct Haze: View {
     .background(Carnet.paper)
 }
 #endif
+
+/// The public entry points have no notebook to draw from yet. Both use a
+/// bundled editorial photograph, independent of the signed-in cook.
+struct CarnetArtwork: View {
+    let name: String
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let image = UIImage(named: name) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .clipped()
+            .overlay {
+                Rectangle().fill(.ultraThinMaterial)
+                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .center, endPoint: .bottom))
+            }
+            .overlay {
+                LinearGradient(colors: [Carnet.paper.opacity(0), Carnet.paper], startPoint: .center, endPoint: .bottom)
+            }
+            .accessibilityHidden(true)
+    }
+}

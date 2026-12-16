@@ -15,6 +15,7 @@ import SwiftUI
 /// current state). "Nouvelle recette" saves it as the v1 of a coffee of its own
 /// instead — the change went far enough that it is another cup.
 struct CoffeeProposalPage: View {
+    let cover: Cover?
     let proposal: Proposal
     let nextVersionNumber: Int
     /// The dials this proposal iterates from — what the changed dots compare to.
@@ -47,6 +48,7 @@ struct CoffeeProposalPage: View {
 
     init(
         proposal: Proposal,
+        cover: Cover? = nil,
         nextVersionNumber: Int,
         baseParameters: CoffeeParameters,
         baseTips: [String] = [],
@@ -58,6 +60,7 @@ struct CoffeeProposalPage: View {
         onValidate: @escaping (_ edited: ProposalEdit) -> Void,
         onCreateRecipe: @escaping (_ edited: ProposalEdit, _ title: String) -> Void
     ) {
+        self.cover = cover
         self.proposal = proposal
         self.nextVersionNumber = nextVersionNumber
         self.baseParameters = baseParameters
@@ -76,7 +79,11 @@ struct CoffeeProposalPage: View {
     }
 
     var body: some View {
-        Form {
+        CarnetList(title: "Proposition", cover: cover) {
+            Label("Version \(nextVersionNumber) · \(suggestedRecipeTitle)", systemImage: "sparkles")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Carnet.accent)
+                .listRowSeparator(.hidden)
             ChangeSummaryCard(summary: proposal.changeSummary, rationale: proposal.rationale)
             CoffeeParametersForm(
                 draft: $draft,
@@ -89,8 +96,11 @@ struct CoffeeProposalPage: View {
                 tipsSection
             }
         }
+        .bandAction("Valider la version", systemImage: "checkmark", isRunning: isWorking,
+                    isEnabled: !busy, identifier: "validate-proposal-button") {
+            onValidate(currentProposal)
+        }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Proposition")
         .navigationBarTitleDisplayMode(.inline)
         // "Fermer" = discard the proposal (nothing is persisted); "Valider" =
         // accept. Hiding the back button makes Fermer own the leading slot and
@@ -115,15 +125,6 @@ struct CoffeeProposalPage: View {
                 .disabled(busy)
                 .accessibilityIdentifier("create-recipe-from-proposal-button")
                 .accessibilityLabel("Nouvelle recette")
-
-                Button {
-                    onValidate(currentProposal)
-                } label: {
-                    ActionIcon(systemImage: "checkmark", isRunning: isWorking)
-                }
-                .disabled(busy)
-                .accessibilityIdentifier("validate-proposal-button")
-                .accessibilityLabel("Valider")
             }
         }
         .alert("Nouveau café", isPresented: $askingRecipeTitle) {
@@ -147,7 +148,7 @@ struct CoffeeProposalPage: View {
     /// The proposed version's tips, editable like every parameter: what the AI kept
     /// from the base version plus the advice it read in the remarks.
     private var tipsSection: some View {
-        Section("Conseils") {
+        CarnetSection(title: "Conseils") {
             ForEach($tips) { $tip in
                 HStack(alignment: .top, spacing: 12) {
                     Circle()
