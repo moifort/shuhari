@@ -12,6 +12,10 @@ fragment LinkedRecipeFields on Recipe {
   id
   title
   bestRating
+  cover {
+    source
+    thumbnailUrl
+  }
   versionToOpen {
     number
     content {
@@ -115,7 +119,10 @@ fragment VersionFields on Version {
   executedAt
   tried
   toTest
-  photoUrl
+  photo {
+    url
+    thumbnailUrl
+  }
   createdAt
   updatedAt
 }
@@ -143,6 +150,23 @@ query Recipe($id: RecipeId!) {
       id
       title
       bestRating
+      cover {
+        source
+        thumbnailUrl
+      }
+    }
+    cover {
+      source
+      url
+      thumbnailUrl
+    }
+    photo {
+      url
+      thumbnailUrl
+    }
+    illustration {
+      url
+      thumbnailUrl
     }
     # Only which one: the version itself is already in `versions`, and selecting it
     # twice sent the heaviest object of the sheet twice.

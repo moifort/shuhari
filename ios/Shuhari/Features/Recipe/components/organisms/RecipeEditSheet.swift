@@ -20,6 +20,11 @@ struct RecipeEditSheet: View {
     var vocabulary: CoffeeVocabulary = .empty
     /// What the connected oven is set to right now, offered as a one-tap copy.
     var applianceSettings: OvenSettings?
+    /// The photo the cook gave the recipe — the cover when no cook has one.
+    var photo: PhotoRef?
+    /// Stores a new photo or removes it (`nil`) at once, and hands back what is now
+    /// stored. nil hides the photo block — previews and the gallery.
+    var onPhotoChange: ((PhotoUpload?) async throws -> PhotoRef?)?
     let onSave: (RecipeDraft) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -35,8 +40,12 @@ struct RecipeEditSheet: View {
         versionNumber: Int,
         vocabulary: CoffeeVocabulary = .empty,
         applianceSettings: OvenSettings? = nil,
+        photo: PhotoRef? = nil,
+        onPhotoChange: ((PhotoUpload?) async throws -> PhotoRef?)? = nil,
         onSave: @escaping (RecipeDraft) async throws -> Void
     ) {
+        self.photo = photo
+        self.onPhotoChange = onPhotoChange
         self.initial = initial
         self.versionNumber = versionNumber
         self.vocabulary = vocabulary
@@ -54,6 +63,9 @@ struct RecipeEditSheet: View {
                     TextField("Titre", text: $draft.title)
                         .accessibilityIdentifier("edit-title-field")
                     filing
+                }
+                if let onPhotoChange {
+                    RecipePhotoEditSection(photo: photo, onChange: onPhotoChange)
                 }
                 TagsEditSection(draft: $draft.tags)
                 // The note belongs to the version on screen, not to the recipe, so it

@@ -41,3 +41,18 @@ mutation CorrectVersion(
     number
   }
 }
+
+mutation UpdateRecipePhoto($recipeId: RecipeId!, $photo: PhotoInput) {
+  updateRecipePhoto(recipeId: $recipeId, photo: $photo) {
+    id
+    cover {
+      source
+      url
+      thumbnailUrl
+    }
+    photo {
+      url
+      thumbnailUrl
+    }
+  }
+}

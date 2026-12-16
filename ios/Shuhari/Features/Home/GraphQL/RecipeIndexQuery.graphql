@@ -4,6 +4,18 @@ query RecipeIndex($types: [RecipeType!]) {
     title
     category
     method
+    tags {
+      label
+      icon
+    }
     favorite
+    updatedAt
+    versionCount
+    toTestCount
+    bestRating
+    cover {
+      source
+      thumbnailUrl
+    }
   }
 }

@@ -22,13 +22,13 @@ struct CapturePage: View {
         /// What they would like improved next — the remark that asks for a version.
         var remarks = ""
         var tips = ""
-        var photoBase64: String?
+        var photo: PhotoUpload?
     }
 
     /// The photo, kept both decoded (for the thumbnail) and encoded (payload).
     private struct LoadedPhoto {
         let image: UIImage
-        let base64: String
+        let upload: PhotoUpload
     }
 
     @State private var rating: Int?
@@ -110,7 +110,7 @@ struct CapturePage: View {
                             change: trimmed(change),
                             remarks: trimmed(remarks),
                             tips: trimmed(tips),
-                            photoBase64: photo?.base64
+                            photo: photo?.upload
                         )
                     )
                 } label: {
@@ -217,17 +217,18 @@ struct CapturePage: View {
         await attach(data)
     }
 
-    /// Downscale and JPEG-encode off the main actor: the photo travels as base64
-    /// inside the mutation, so the full-resolution shot never leaves the phone as is.
-    /// A shot that fails to decode leaves the previous photo alone.
+    /// Downscale and JPEG-encode off the main actor — the picture and its thumbnail —
+    /// so the full-resolution shot never leaves the phone as is. A shot that fails to
+    /// decode leaves the previous photo alone.
     private func attach(_ data: Data) async {
         isLoadingPhoto = true
         defer { isLoadingPhoto = false }
-        let jpeg = await Task.detached(priority: .userInitiated) {
-            UIImage(data: data).flatMap { $0.resized(maxDimension: 1200).jpegData(compressionQuality: 0.7) }
+        let loaded = await Task.detached(priority: .userInitiated) { () -> (UIImage, PhotoUpload)? in
+            guard let image = UIImage(data: data), let upload = PhotoUpload(image) else { return nil }
+            return (image.resized(maxDimension: PhotoUpload.thumbnailEdge), upload)
         }.value
-        guard let jpeg, let image = UIImage(data: jpeg) else { return }
-        photo = LoadedPhoto(image: image, base64: jpeg.base64EncodedString())
+        guard let loaded else { return }
+        photo = LoadedPhoto(image: loaded.0, upload: loaded.1)
     }
 }
 

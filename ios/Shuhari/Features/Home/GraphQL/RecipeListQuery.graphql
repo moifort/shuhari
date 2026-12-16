@@ -30,6 +30,11 @@ query RecipeList(
       versionCount
       toTestCount
       bestRating
+      cover {
+        source
+        url
+        thumbnailUrl
+      }
     }
     hasMore
     totalCount

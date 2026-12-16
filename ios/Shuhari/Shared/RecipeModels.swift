@@ -24,6 +24,8 @@ struct LinkedRecipe: Identifiable, Sendable, Hashable {
     let title: String
     /// The best rating it ever earned, nil when it was never cooked.
     let rating: Int?
+    /// Its picture, for the row that links it — nil draws the placeholder.
+    var cover: Cover? = nil
     /// How much of it this recipe takes, as a multiplier of what it writes: 0.2 is a
     /// fifth of it, 1 is it as written.
     let scale: Double
@@ -36,6 +38,7 @@ struct UsingRecipe: Identifiable, Sendable, Hashable {
     let id: String
     let title: String
     let rating: Int?
+    var cover: Cover? = nil
 }
 
 // MARK: - Thermomix
@@ -280,7 +283,7 @@ enum VersionOriginKind: Sendable {
 
 /// An entry in a recipe's linear lineage (v1 → v2 → …). Its content (ingredients +
 /// steps, with per-step Thermomix settings for a Thermomix recipe) is immutable;
-/// its attempt outcome (`rating`, `remarks`, `executedAt`, `photoUrl`) is written
+/// its attempt outcome (`rating`, `remarks`, `executedAt`, `photo`) is written
 /// once, when the version is tried. A version is a planned attempt until
 /// `executedAt != nil`.
 struct RecipeVersion: Identifiable, Sendable {
@@ -325,7 +328,8 @@ struct RecipeVersion: Identifiable, Sendable {
     /// When the attempt was executed, or nil while still a planned attempt.
     let executedAt: Date?
     /// Signed URL of the attempt photo (nil until photo storage is provisioned).
-    let photoUrl: String?
+    /// The photo of the plate this attempt produced — nil until cooked with one.
+    var photo: PhotoRef? = nil
     let createdAt: Date
     /// When the version was last worked on — its attempt re-recorded, its tips or its
     /// coffee parameters corrected. Equal to `createdAt` until something is changed on
@@ -404,7 +408,7 @@ struct ProposalEdit: Sendable {
 struct Attempt: Sendable {
     let rating: Int
     let remarks: String
-    let photoBase64: String?
+    let photo: PhotoUpload?
 }
 
 // MARK: - Recipe
@@ -441,6 +445,22 @@ struct Recipe: Identifiable, Sendable {
     /// The recipes made of this one — derived, never set here: link from the recipe
     /// that uses it.
     var usedBy: [UsingRecipe] = []
+    /// The picture the library shows it with (see `Cover`), nil when it has none.
+    var cover: Cover? = nil
+    /// The photo the cook gave the recipe itself, set from the edit sheet.
+    var photo: PhotoRef? = nil
+    /// A picture generated for it because it had no photo — always labelled as such.
+    var illustration: PhotoRef? = nil
+
+    /// The picture atop the sheet for one version: that version's own photo, then
+    /// the recipe's, then the illustration — the server's order, read from the
+    /// version on screen. nil draws the placeholder.
+    func heroCover(for version: RecipeVersion) -> Cover? {
+        if let photo = version.photo { return Cover(source: .attempt, photo: photo) }
+        if let photo { return Cover(source: .recipe, photo: photo) }
+        if let illustration { return Cover(source: .illustration, photo: illustration) }
+        return nil
+    }
 
     /// The version number the next iteration would take.
     var nextVersionNumber: Int { (versions.map(\.number).max() ?? 0) + 1 }

@@ -11,10 +11,11 @@ enum ExecutionAPI {
         recipeId: String,
         versionNumber: Int,
         rating: Int,
-        photoBase64: String?
+        photo: PhotoUpload?
     ) async throws -> RecipeVersion {
         let input = ShuhariGraphQL.RecordAttemptInput(
-            photo: GraphQLHelpers.graphQLNullable(photoBase64),
+            photo: GraphQLHelpers.graphQLNullable(photo?.image),
+            photoThumbnail: GraphQLHelpers.graphQLNullable(photo?.thumbnail),
             rating: rating,
             recipeId: recipeId,
             versionNumber: versionNumber

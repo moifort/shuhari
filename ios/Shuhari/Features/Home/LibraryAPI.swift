@@ -45,7 +45,10 @@ enum LibraryAPI {
                     versionCount: recipe.versionCount,
                     toTestCount: recipe.toTestCount,
                     bestRating: recipe.bestRating,
-                    updatedAt: GraphQLHelpers.parseISO8601(recipe.updatedAt) ?? Date.distantPast
+                    updatedAt: GraphQLHelpers.parseISO8601(recipe.updatedAt) ?? Date.distantPast,
+                    cover: recipe.cover.flatMap {
+                        Cover(source: $0.source, url: $0.url, thumbnailUrl: $0.thumbnailUrl)
+                    }
                 )
             },
             hasMore: recipes.hasMore,
@@ -56,7 +59,8 @@ enum LibraryAPI {
 
 extension LibraryAPI {
     /// The notebook's index — every recipe of the tab in one light read, for the
-    /// title search. Asks for nothing a version holds: see `recipeIndex`.
+    /// title search and the Favoris / À tester lenses. Asks for nothing a version
+    /// holds: see `recipeIndex`.
     static func index(types: [RecipeType]) async throws -> [LibraryIndexEntry] {
         let query = ShuhariGraphQL.RecipeIndexQuery(types: .some(types.map(\.graphQLValue)))
         let data = try await GraphQLHelpers.fetch(GraphQLClient.shared.apollo, query: query)
@@ -66,7 +70,15 @@ extension LibraryAPI {
                 title: recipe.title,
                 category: DishCategory(graphql: recipe.category),
                 method: BrewMethod(graphql: recipe.method),
-                favorite: recipe.favorite
+                tags: recipe.tags.map { Tag(label: $0.label, icon: TagIcon(graphql: $0.icon)) },
+                favorite: recipe.favorite,
+                versionCount: recipe.versionCount,
+                toTestCount: recipe.toTestCount,
+                bestRating: recipe.bestRating,
+                updatedAt: GraphQLHelpers.parseISO8601(recipe.updatedAt) ?? Date.distantPast,
+                cover: recipe.cover.flatMap {
+                    Cover(source: $0.source, url: nil, thumbnailUrl: $0.thumbnailUrl)
+                }
             )
         }
     }

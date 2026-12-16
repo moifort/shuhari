@@ -114,7 +114,7 @@ enum Fixtures {
         content: .dish(ingredients: bourguignonIngredientsEarly, steps: bourguignonSteps),
         recipeId: "bourguignon", rating: 3,
         remarks: "Bon mais la sauce manque de corps.",
-        executedAt: date.addingTimeInterval(-86_400 * 28), photoUrl: nil,
+        executedAt: date.addingTimeInterval(-86_400 * 28),
         createdAt: date.addingTimeInterval(-86_400 * 30),
         updatedAt: date.addingTimeInterval(-86_400 * 28)
     )
@@ -125,7 +125,7 @@ enum Fixtures {
         content: .dish(ingredients: bourguignonIngredientsEarly, steps: bourguignonSteps),
         recipeId: "bourguignon", rating: 3,
         remarks: "Plus parfumé, encore un peu ferme.",
-        executedAt: date.addingTimeInterval(-86_400 * 18), photoUrl: nil,
+        executedAt: date.addingTimeInterval(-86_400 * 18),
         createdAt: date.addingTimeInterval(-86_400 * 20),
         updatedAt: date.addingTimeInterval(-86_400 * 18)
     )
@@ -150,7 +150,6 @@ enum Fixtures {
         rating: 4,
         remarks: "Sauce nappante, viande fondante.",
         executedAt: date.addingTimeInterval(-86_400 * 2),
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400 * 6),
         updatedAt: date.addingTimeInterval(-86_400 * 2)
     )
@@ -173,7 +172,6 @@ enum Fixtures {
         rating: nil,
         remarks: nil,
         executedAt: nil,
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400),
         updatedAt: date.addingTimeInterval(-86_400)
     )
@@ -208,6 +206,37 @@ enum Fixtures {
         ]
     )
 
+    /// The dough as a recipe of its own — the page the ravioli link opens, and the
+    /// one that says which recipes are made of it.
+    static let doughV1 = RecipeVersion(
+        number: 2, basedOn: 1, change: "Repos porté à 1 h", why: nil, originKind: .manual,
+        originDetail: nil,
+        content: .dish(ingredients: doughComponent.ingredients, steps: [
+            "Former un puits avec la farine, y casser les œufs.",
+            "Pétrir 10 min jusqu’à une pâte lisse.",
+            "Filmer et laisser reposer 1 h à température ambiante.",
+        ]),
+        recipeId: "pate-a-pates", rating: 5,
+        remarks: nil,
+        executedAt: date.addingTimeInterval(-86_400 * 4),
+        createdAt: date.addingTimeInterval(-86_400 * 12),
+        updatedAt: date.addingTimeInterval(-86_400 * 4)
+    )
+
+    static let dough = Recipe(
+        id: "pate-a-pates",
+        title: "Pâte fraîche",
+        type: .dish,
+        category: .baking,
+        favorite: false,
+        versions: [doughV1],
+        bestRating: 5,
+        versionToOpen: doughV1,
+        usedBy: [UsingRecipe(id: "ravioles", title: "Ravioles aux champignons", rating: 4, cover: sample(34511608, .recipe))],
+        cover: sample(34511608, .recipe),
+        photo: .bundled("carnet-sample-34511608")
+    )
+
     static let ravioliIngredients = [
         Ingredient(name: "Champignons de Paris", quantity: "250 g"),
         Ingredient(name: "Ricotta", quantity: "150 g"),
@@ -239,7 +268,7 @@ enum Fixtures {
         content: .dish(ingredients: ravioliIngredients, steps: ravioliSteps),
         recipeId: "ravioles", rating: 4,
         remarks: "Garniture parfaite, pâte un peu épaisse.",
-        executedAt: date.addingTimeInterval(-86_400 * 5), photoUrl: nil,
+        executedAt: date.addingTimeInterval(-86_400 * 5),
         createdAt: date.addingTimeInterval(-86_400 * 9),
         updatedAt: date.addingTimeInterval(-86_400 * 5)
     )
@@ -254,7 +283,9 @@ enum Fixtures {
         bestRating: 4,
         versionToOpen: ravioliV1,
         components: [doughComponent],
-        usedBy: [UsingRecipe(id: "menu-dimanche", title: "Menu du dimanche", rating: 5)]
+        usedBy: [UsingRecipe(id: "menu-dimanche", title: "Menu du dimanche", rating: 5)],
+        cover: sample(34511608, .recipe),
+        photo: .bundled("carnet-sample-34511608")
     )
 
     // MARK: - Quiche (dish that bakes — the oven profile)
@@ -292,7 +323,6 @@ enum Fixtures {
         rating: 4,
         remarks: "Un peu pâle sur le dessus.",
         executedAt: date.addingTimeInterval(-86_400 * 3),
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400 * 4),
         updatedAt: date.addingTimeInterval(-86_400 * 3)
     )
@@ -305,7 +335,9 @@ enum Fixtures {
         favorite: false,
         versions: [quicheV1],
         bestRating: 4,
-        versionToOpen: quicheV1
+        versionToOpen: quicheV1,
+        cover: sample(5852247, .recipe),
+        photo: .bundled("carnet-sample-5852247")
     )
 
     /// The probe case: no timer at all, the cooking ends on a core temperature.
@@ -333,7 +365,6 @@ enum Fixtures {
         rating: 5,
         remarks: "Rosé parfait.",
         executedAt: date.addingTimeInterval(-86_400),
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400 * 2),
         updatedAt: date.addingTimeInterval(-86_400)
     )
@@ -346,7 +377,9 @@ enum Fixtures {
         favorite: false,
         versions: [gigotV1],
         bestRating: 5,
-        versionToOpen: gigotV1
+        versionToOpen: gigotV1,
+        cover: sample(37271781, .illustration),
+        illustration: .bundled("carnet-sample-37271781")
     )
 
     // MARK: - Risotto (thermomix, per-step machine settings)
@@ -368,7 +401,7 @@ enum Fixtures {
         rating: 4,
         remarks: "Bonne texture, manque un peu de sel.",
         executedAt: date.addingTimeInterval(-86_400 * 2),
-        photoUrl: nil,
+        photo: .bundled("carnet-sample-7883782"),
         createdAt: date.addingTimeInterval(-86_400 * 3),
         updatedAt: date.addingTimeInterval(-86_400 * 2)
     )
@@ -386,7 +419,8 @@ enum Fixtures {
         favorite: true,
         versions: [risottoV2],
         bestRating: 4,
-        versionToOpen: risottoV2
+        versionToOpen: risottoV2,
+        cover: sample(7883782, .attempt)
     )
 
     // MARK: - Coffee
@@ -415,7 +449,6 @@ enum Fixtures {
         recipeId: "v60",
         rating: 3, remarks: "Un peu acide, ça manque de corps.",
         executedAt: date.addingTimeInterval(-86_400 * 5),
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400 * 6),
         updatedAt: date.addingTimeInterval(-86_400 * 5)
     )
@@ -442,7 +475,6 @@ enum Fixtures {
         recipeId: "v60",
         rating: 5, remarks: "Beaucoup plus rond.",
         executedAt: date.addingTimeInterval(-86_400),
-        photoUrl: nil,
         createdAt: date.addingTimeInterval(-86_400 * 2),
         updatedAt: date.addingTimeInterval(-86_400)
     )
@@ -456,7 +488,9 @@ enum Fixtures {
         favorite: true,
         versions: [v60V1, v60V2],
         bestRating: 5,
-        versionToOpen: v60V2
+        versionToOpen: v60V2,
+        cover: sample(8742029, .recipe),
+        photo: .bundled("carnet-sample-8742029")
     )
 
     // MARK: - Espresso — the parameters-only coffee
@@ -489,7 +523,7 @@ enum Fixtures {
         recipeId: "espresso",
         rating: 4, remarks: "Bien équilibré, un chouïa court.",
         executedAt: date.addingTimeInterval(-86_400),
-        photoUrl: nil,
+        photo: .bundled("carnet-sample-9501561"),
         createdAt: date.addingTimeInterval(-86_400 * 2),
         updatedAt: date.addingTimeInterval(-86_400)
     )
@@ -503,10 +537,37 @@ enum Fixtures {
         favorite: false,
         versions: [espressoV1],
         bestRating: 4,
-        versionToOpen: espressoV1
+        versionToOpen: espressoV1,
+        cover: sample(9501561, .attempt)
     )
 
     /// What the coffee form suggests once a few cups have been logged.
+    /// A milk coffee — the Café tab's flat white, its parameters with the milk line.
+    static let flatWhiteV1 = RecipeVersion(
+        number: 3, restDays: 12, basedOn: 2, change: "Lait à 60 °C", why: nil, originKind: .manual,
+        originDetail: nil,
+        content: .coffee(parameters: importAnalysisCoffeeMilk.parameters),
+        recipeId: "flat-white",
+        rating: 4, remarks: "Texture soyeuse, un peu tiède.",
+        executedAt: date.addingTimeInterval(-86_400 * 2),
+        photo: .bundled("carnet-sample-30119453"),
+        createdAt: date.addingTimeInterval(-86_400 * 3),
+        updatedAt: date.addingTimeInterval(-86_400 * 2)
+    )
+
+    static let flatWhite = Recipe(
+        id: "flat-white",
+        title: "Flat white",
+        type: .coffee,
+        category: .drink,
+        method: .flatWhite,
+        favorite: false,
+        versions: [flatWhiteV1],
+        bestRating: 4,
+        versionToOpen: flatWhiteV1,
+        cover: sample(30119453, .attempt)
+    )
+
     static let coffeeVocabulary = CoffeeVocabulary(
         beanNames: ["Belleville — Sidamo", "Belleville — Guji", "Cafés Lomi — Yirgacheffe"],
         countries: ["Éthiopie", "Colombie", "Brésil"],
@@ -521,14 +582,19 @@ enum Fixtures {
     /// A page of coffees spanning several brewing methods — backs the coffee tab
     /// in previews and the debug gallery.
     static let coffeeRecipes = [
-        LibraryRecipe(id: "espresso", title: "Espresso Brésil Santa Lúcia", category: .drink, method: .espresso, favorite: true, versionCount: 5, toTestCount: 1, bestRating: 5, updatedAt: Date()),
-        LibraryRecipe(id: "flat-white", title: "Flat white du matin", category: .drink, method: .flatWhite, favorite: false, versionCount: 2, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-2 * 86_400)),
-        LibraryRecipe(id: "bialetti", title: "Bialetti 3 tasses", category: .drink, method: .moka, favorite: false, versionCount: 1, toTestCount: 0, bestRating: 3, updatedAt: Date().addingTimeInterval(-9 * 86_400)),
-        LibraryRecipe(id: "v60", title: "V60 Éthiopie Guji", category: .drink, method: .v60, favorite: true, versionCount: 2, toTestCount: 0, bestRating: 5, updatedAt: Date().addingTimeInterval(-12 * 86_400)),
-        LibraryRecipe(id: "chemex", title: "Chemex du dimanche", category: .drink, method: .chemex, favorite: false, versionCount: 3, toTestCount: 1, bestRating: 4, updatedAt: Date().addingTimeInterval(-38 * 86_400)),
-        LibraryRecipe(id: "moccamaster", title: "Moccamaster 1 L", category: .drink, method: .drip, favorite: false, versionCount: 1, toTestCount: 0, bestRating: nil, updatedAt: Date().addingTimeInterval(-41 * 86_400)),
-        LibraryRecipe(id: "french-press", title: "French press dosage double", category: .drink, method: .frenchPress, favorite: false, versionCount: 2, toTestCount: 0, bestRating: 3, updatedAt: Date().addingTimeInterval(-44 * 86_400)),
+        LibraryRecipe(id: "espresso", title: "Espresso Guji", category: .drink, method: .espresso, favorite: true, versionCount: 4, toTestCount: 1, bestRating: 5, updatedAt: Date(), cover: sample(9501561, .attempt)),
+        LibraryRecipe(id: "v60", title: "V60 de Colombie", category: .drink, method: .v60, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-86_400), cover: sample(10540803, .attempt)),
+        LibraryRecipe(id: "flat-white", title: "Flat white", category: .drink, method: .flatWhite, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-2 * 86_400), cover: sample(30119453, .attempt)),
+        LibraryRecipe(id: "boa-vista", title: "Sítio Boa Vista", category: .drink, method: .espresso, favorite: true, versionCount: 4, toTestCount: 1, bestRating: 5, updatedAt: Date().addingTimeInterval(-9 * 86_400), cover: sample(26651107, .recipe)),
+        LibraryRecipe(id: "yirgacheffe", title: "V60 Yirgacheffe", category: .drink, method: .v60, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-12 * 86_400), cover: sample(8742029, .attempt)),
+        LibraryRecipe(id: "cappuccino", title: "Cappuccino", category: .drink, method: .cappuccino, favorite: false, versionCount: 3, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-38 * 86_400), cover: sample(35159881, .illustration)),
+        LibraryRecipe(id: "bialetti", title: "Bialetti 3 tasses", category: .drink, method: .moka, favorite: false, versionCount: 1, toTestCount: 0, bestRating: 3, updatedAt: Date().addingTimeInterval(-41 * 86_400)),
     ]
+
+    /// A cover drawn from a debug-bundle sample photo (`DebugFixtures/Photos`).
+    static func sample(_ id: Int, _ source: CoverSource = .attempt) -> Cover {
+        Cover(source: source, photo: .bundled("carnet-sample-\(id)"))
+    }
 
     // MARK: - Fresh import (nothing rated yet, v1 never tried)
 
@@ -543,7 +609,6 @@ enum Fixtures {
         rating: nil,
         remarks: nil,
         executedAt: nil,
-        photoUrl: nil,
         createdAt: date,
         updatedAt: date
     )
@@ -570,7 +635,6 @@ enum Fixtures {
         rating: nil,
         remarks: nil,
         executedAt: nil,
-        photoUrl: nil,
         createdAt: date,
         updatedAt: date
     )
@@ -765,9 +829,12 @@ enum Fixtures {
     /// A page of library rows spanning both cooking types and a couple of months —
     /// backs the paginated notebook list in previews and the debug gallery.
     static let libraryRecipes = [
-        LibraryRecipe(id: "bourguignon", title: "Bœuf bourguignon", category: .main, favorite: true, versionCount: 4, toTestCount: 1, bestRating: 5, updatedAt: Date()),
-        LibraryRecipe(id: "joues", title: "Joues de bœuf confites", category: .main, favorite: false, versionCount: 1, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-3 * 86_400)),
-        LibraryRecipe(id: "risotto", title: "Risotto au parmesan", category: .main, tags: [Tag(label: "Thermomix", icon: .thermomix)], favorite: false, versionCount: 2, toTestCount: 1, bestRating: 4, updatedAt: Date().addingTimeInterval(-40 * 86_400)),
+        LibraryRecipe(id: "ravioli", title: "Ravioles aux champignons", category: .main, favorite: true, versionCount: 3, toTestCount: 1, bestRating: 5, updatedAt: Date(), cover: sample(34511608, .attempt)),
+        LibraryRecipe(id: "quiche", title: "Quiche aux légumes", category: .main, tags: [Tag(label: "Au four", icon: .oven)], favorite: false, versionCount: 2, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-86_400), cover: sample(5852247, .recipe)),
+        LibraryRecipe(id: "risotto-cepes", title: "Risotto aux cèpes", category: .main, tags: [Tag(label: "Thermomix", icon: .thermomix)], favorite: false, versionCount: 2, toTestCount: 1, bestRating: 4, updatedAt: Date().addingTimeInterval(-3 * 86_400), cover: sample(28442559, .attempt)),
+        LibraryRecipe(id: "tarte-herbes", title: "Tarte aux herbes", category: .starter, favorite: false, versionCount: 1, toTestCount: 0, bestRating: nil, updatedAt: Date().addingTimeInterval(-8 * 86_400), cover: sample(37271781, .illustration)),
+        LibraryRecipe(id: "risotto", title: "Risotto au parmesan", category: .main, favorite: false, versionCount: 2, toTestCount: 0, bestRating: 4, updatedAt: Date().addingTimeInterval(-40 * 86_400), cover: sample(7883782, .attempt)),
+        LibraryRecipe(id: "bourguignon", title: "Bœuf bourguignon", category: .main, favorite: true, versionCount: 4, toTestCount: 1, bestRating: 5, updatedAt: Date().addingTimeInterval(-42 * 86_400)),
         LibraryRecipe(id: "veloute", title: "Velouté de courge", category: .soup, tags: [Tag(label: "Thermomix", icon: .thermomix)], favorite: true, versionCount: 1, toTestCount: 0, bestRating: nil, updatedAt: Date().addingTimeInterval(-45 * 86_400)),
     ]
 }

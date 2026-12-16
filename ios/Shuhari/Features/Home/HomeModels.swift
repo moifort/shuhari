@@ -17,18 +17,45 @@ struct LibraryRecipe: Identifiable, Sendable, Codable {
     let toTestCount: Int
     let bestRating: Int?
     let updatedAt: Date
+    /// The picture the row shows (see `Cover`), nil when the recipe has none.
+    var cover: Cover? = nil
 }
 
-/// One line of the notebook's index — what names a recipe and nothing about its
-/// versions. The whole library fits in one light read, which is what lets a title
-/// search reach recipes the paginated list has not loaded yet.
+/// One line of the notebook's index — a library row, read off the recipe document
+/// alone (every count and the cover are denormalized there, no version is read). The
+/// whole library fits in one light read, which is what lets a title search and the
+/// Favoris / À tester lenses reach recipes the paginated list has not loaded yet.
 struct LibraryIndexEntry: Identifiable, Sendable {
     let id: String
     let title: String
     let category: DishCategory
     /// How it is brewed — nil on anything that is not a coffee.
     var method: BrewMethod? = nil
+    var tags: [Tag] = []
     let favorite: Bool
+    var versionCount = 1
+    var toTestCount = 0
+    var bestRating: Int? = nil
+    var updatedAt = Date.distantPast
+    /// The row's thumbnail — nil draws the placeholder.
+    var cover: Cover? = nil
+
+    /// The entry drawn as a library row.
+    var row: LibraryRecipe {
+        LibraryRecipe(
+            id: id,
+            title: title,
+            category: category,
+            method: method,
+            tags: tags,
+            favorite: favorite,
+            versionCount: versionCount,
+            toTestCount: toTestCount,
+            bestRating: bestRating,
+            updatedAt: updatedAt,
+            cover: cover
+        )
+    }
 
     /// The entries whose title holds what was typed, whatever the case and the
     /// accents ("creme" finds "Crème brûlée"). Titles that START with it come first —
@@ -52,6 +79,25 @@ struct LibraryIndexEntry: Identifiable, Sendable {
 
     private static func folded(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+    }
+}
+
+extension LibraryIndexEntry {
+    /// A row read back as an index entry — previews and the debug gallery.
+    init(row: LibraryRecipe) {
+        self.init(
+            id: row.id,
+            title: row.title,
+            category: row.category,
+            method: row.method,
+            tags: row.tags,
+            favorite: row.favorite,
+            versionCount: row.versionCount,
+            toTestCount: row.toTestCount,
+            bestRating: row.bestRating,
+            updatedAt: row.updatedAt,
+            cover: row.cover
+        )
     }
 }
 
@@ -128,5 +174,45 @@ struct LibraryMonthGroup: Identifiable, Sendable {
                 )
             }
             .sorted { $0.id > $1.id }
+    }
+}
+
+/// The two lenses a library tab offers over the whole of it, beside its course or
+/// method facets: the favourites, and the recipes with a version waiting to be cooked.
+enum LibraryLens: String, Sendable, CaseIterable {
+    case all
+    case favorites
+    case toTest = "to-test"
+
+    var label: String {
+        switch self {
+        case .all: "Tout"
+        case .favorites: "Favoris"
+        case .toTest: "À tester"
+        }
+    }
+
+    /// Index rows in the order the tab is sorted on — the server's order, rebuilt on
+    /// the device: the latest change first, or by course / method with the favourites
+    /// and the best rated leading each.
+    static func ordered(_ rows: [LibraryRecipe], by sort: RecipeSortOption) -> [LibraryRecipe] {
+        switch sort {
+        case .lastModified:
+            return rows.sorted { $0.updatedAt > $1.updatedAt }
+        case .dishCategory, .brewMethod:
+            func rank(_ row: LibraryRecipe) -> Int {
+                sort == .brewMethod
+                    ? (row.method.flatMap { BrewMethod.allCases.firstIndex(of: $0) } ?? .max)
+                    : (DishCategory.allCases.firstIndex(of: row.category) ?? .max)
+            }
+            return rows.sorted { lhs, rhs in
+                if rank(lhs) != rank(rhs) { return rank(lhs) < rank(rhs) }
+                if lhs.favorite != rhs.favorite { return lhs.favorite }
+                if (lhs.bestRating ?? 0) != (rhs.bestRating ?? 0) {
+                    return (lhs.bestRating ?? 0) > (rhs.bestRating ?? 0)
+                }
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+        }
     }
 }

@@ -226,12 +226,12 @@ struct ExecuteFlowView: View {
                 rating: capture.rating,
                 remarks: capture.remarks,
                 tips: capture.tips,
-                photo: capture.photoBase64
+                photo: capture.photo
             )
         } else if !capture.tips.isEmpty {
-            await requestTips(rating: capture.rating, tips: capture.tips, photo: capture.photoBase64)
+            await requestTips(rating: capture.rating, tips: capture.tips, photo: capture.photo)
         } else if let rating = capture.rating {
-            if await recordAttempt(rating: rating, photo: capture.photoBase64) { finish() }
+            if await recordAttempt(rating: rating, photo: capture.photo) { finish() }
         }
     }
 
@@ -242,7 +242,7 @@ struct ExecuteFlowView: View {
     // version being written, which does not exist yet.
     private func writeDownChange(_ capture: CapturePage.Capture) async {
         pendingAttempt = capture.rating.map {
-            Attempt(rating: $0, remarks: capture.remarks, photoBase64: capture.photoBase64)
+            Attempt(rating: $0, remarks: capture.remarks, photo: capture.photo)
         }
         chained = capture.remarks.isEmpty ? nil : capture
         proposalIsCooked = true
@@ -314,8 +314,8 @@ struct ExecuteFlowView: View {
     // rides along to the proposal and lands on the version it creates. Unrated, the
     // remark is an improvement asked with no cook behind it — same ephemeral proposal,
     // nothing to carry.
-    private func requestNextVersion(rating: Int?, remarks: String, tips: String, photo: String?) async {
-        pendingAttempt = rating.map { Attempt(rating: $0, remarks: remarks, photoBase64: photo) }
+    private func requestNextVersion(rating: Int?, remarks: String, tips: String, photo: PhotoUpload?) async {
+        pendingAttempt = rating.map { Attempt(rating: $0, remarks: remarks, photo: photo) }
         // Grow first so the Siri loader fills the sheet.
         detent = .large
         thinking = "L’IA imagine la prochaine version…"
@@ -350,7 +350,7 @@ struct ExecuteFlowView: View {
     // Tips with no remark ask for nothing new: the AI rewords and merges them into the
     // displayed version's own. A note typed with them is a cook of its own and is
     // written first — the tips proposal that follows can be closed without losing it.
-    private func requestTips(rating: Int?, tips: String, photo: String?) async {
+    private func requestTips(rating: Int?, tips: String, photo: PhotoUpload?) async {
         if let rating {
             guard await recordAttempt(rating: rating, photo: photo) else { return }
         }
@@ -390,7 +390,7 @@ struct ExecuteFlowView: View {
     /// caller with more to do stops on a failure the error alert already reports.
     /// Already written — the tips proposal it preceded was closed and validated
     /// again — it is not written a second time: a cook is an event, not a form.
-    private func recordAttempt(rating: Int, photo: String?) async -> Bool {
+    private func recordAttempt(rating: Int, photo: PhotoUpload?) async -> Bool {
         guard !attemptRecorded else { return true }
         isSaving = true
         defer { isSaving = false }
@@ -399,7 +399,7 @@ struct ExecuteFlowView: View {
                 recipeId: request.recipeId,
                 versionNumber: request.versionNumber,
                 rating: rating,
-                photoBase64: photo
+                photo: photo
             )
             attemptRecorded = true
             return true

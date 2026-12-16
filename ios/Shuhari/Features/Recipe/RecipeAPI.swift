@@ -128,6 +128,23 @@ enum RecipeAPI {
         )
     }
 
+    /// Give the recipe its own photo, or take it away (`nil`). Neither creates a
+    /// version: the photo belongs to the recipe, not to a cook. Hands back the photo
+    /// now stored — the server's links, signed.
+    @discardableResult
+    static func updateRecipePhoto(recipeId: String, photo: PhotoUpload?) async throws -> PhotoRef? {
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShuhariGraphQL.UpdateRecipePhotoMutation(
+                recipeId: recipeId,
+                photo: photo.map { .some($0.graphQLInput) } ?? .null
+            )
+        )
+        return data.updateRecipePhoto.photo.flatMap {
+            PhotoRef(link: $0.url, thumbnailLink: $0.thumbnailUrl)
+        }
+    }
+
     /// What each free-text coffee field suggests: the values this cook has already
     /// typed, most recent first. One keyed document read, whatever the library size.
     static func coffeeVocabulary() async throws -> CoffeeVocabulary {
@@ -257,7 +274,19 @@ func mapRecipe(_ r: ShuhariGraphQL.RecipeQuery.Data.Recipe) -> Recipe? {
         components: r.components.compactMap {
             mapLinkedRecipe($0.recipe?.fragments.linkedRecipeFields, scale: $0.scale)
         },
-        usedBy: r.usedBy.map { UsingRecipe(id: $0.id, title: $0.title, rating: $0.bestRating) }
+        usedBy: r.usedBy.map {
+            UsingRecipe(
+                id: $0.id,
+                title: $0.title,
+                rating: $0.bestRating,
+                cover: $0.cover.flatMap {
+                    Cover(source: $0.source, url: nil, thumbnailUrl: $0.thumbnailUrl)
+                }
+            )
+        },
+        cover: r.cover.flatMap { Cover(source: $0.source, url: $0.url, thumbnailUrl: $0.thumbnailUrl) },
+        photo: r.photo.flatMap { PhotoRef(link: $0.url, thumbnailLink: $0.thumbnailUrl) },
+        illustration: r.illustration.flatMap { PhotoRef(link: $0.url, thumbnailLink: $0.thumbnailUrl) }
     )
 }
 
@@ -279,7 +308,7 @@ func mapVersion(_ v: ShuhariGraphQL.VersionFields) -> RecipeVersion {
         rating: v.rating,
         remarks: v.remarks,
         executedAt: v.executedAt.flatMap { GraphQLHelpers.parseISO8601($0) },
-        photoUrl: v.photoUrl,
+        photo: v.photo.flatMap { PhotoRef(link: $0.url, thumbnailLink: $0.thumbnailUrl) },
         createdAt: GraphQLHelpers.parseISO8601(v.createdAt) ?? Date(),
         updatedAt: GraphQLHelpers.parseISO8601(v.updatedAt) ?? Date()
     )
@@ -325,6 +354,7 @@ func mapLinkedRecipe(_ linked: ShuhariGraphQL.LinkedRecipeFields?, scale: Double
         id: linked.id,
         title: linked.title,
         rating: linked.bestRating,
+        cover: linked.cover.flatMap { Cover(source: $0.source, url: nil, thumbnailUrl: $0.thumbnailUrl) },
         scale: scale,
         ingredients: ingredients
     )
