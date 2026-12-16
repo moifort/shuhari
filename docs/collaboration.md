@@ -107,10 +107,10 @@ external logins (Apple, etc.), as precise numbered instructions.
 
 ## Visual assets
 
-Generate visual assets (app icons, illustrations) with **Nano Banana Pro** (Gemini image model)
-through the Gemini API — never hand-authored SVG rasterized afterwards. The key is already in
-`.env` as `NITRO_GOOGLE_API_KEY`; call `generateContent` with `responseModalities: ["IMAGE"]`,
-iterate by viewing the output, resize with `sips`.
+Use **OpenAI's built-in image generator** first for recipe covers, app icons and illustrations.
+Prefer the user's subscription when available. Flag any separate API charges before using a
+paid fallback such as the Gemini backfill script. Review the output and resize with `sips`.
+Never rasterize hand-authored SVGs as a substitute for generated artwork.
 
 ## No internal memory
 

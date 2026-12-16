@@ -46,7 +46,8 @@ import { canIllustrate, coverPrompt, eligibleForCover } from './recipe-cover'
 import { coverJpegs } from './recipe-cover-jpegs'
 
 const PROJECT_ID = 'shuhari-polyforms'
-// Nano Banana Pro, the model docs/collaboration.md names for visual assets. Prices are
+// This paid Gemini fallback defaults to Nano Banana Pro. Prefer OpenAI's built-in
+// image generator for new covers (docs/collaboration.md). The estimates below are
 // per generated image at the default resolution, from the Gemini API price list —
 // re-check them before a large run; the estimate is only as good as this table.
 const DEFAULT_MODEL = 'gemini-3-pro-image'
