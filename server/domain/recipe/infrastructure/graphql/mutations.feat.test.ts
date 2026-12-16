@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { graphql } from 'graphql'
 import type { UserId } from '~/domain/shared/types'
-import { fakeFirebase, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeBucket, fakeFirebase, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeJpegBase64 } from '~/test/jpeg'
 
 mock.module('~/system/firebase', fakeFirebase)
 
@@ -1197,5 +1198,85 @@ describe('correctVersion mutation', () => {
 
     expect(result.errors?.[0]?.extensions?.code).toBe('NOT_A_COFFEE')
     expect(fake.snapshot('recipes').get(id)?.title).toBe('Lasagnes de mamie')
+  })
+})
+
+describe('photos', () => {
+  const picture = fakeJpegBase64(1600, 1200)
+  const thumbnail = fakeJpegBase64(480, 360)
+
+  test('a cook recorded with a photo is read back through signed links, and covers the recipe', async () => {
+    const id = await createdId()
+    const result = await execute(`
+      mutation {
+        recordAttempt(input: {
+          recipeId: "${id}", versionNumber: 1, rating: 4,
+          photo: "${picture}", photoThumbnail: "${thumbnail}"
+        }) { photo { url thumbnailUrl } }
+      }
+    `)
+    expect(result.errors).toBeUndefined()
+    const photo = (
+      result.data as { recordAttempt: { photo: { url: string; thumbnailUrl: string } } }
+    ).recordAttempt.photo
+    expect(photo.url).toStartWith(`https://storage.test/users/user-1/recipes/${id}/attempts/`)
+    expect(photo.thumbnailUrl).toEndWith('-thumb.jpg')
+
+    const read = await execute(`{ recipe(id: "${id}") { cover { source url } } }`)
+    expect(read.data?.recipe).toEqual({ cover: { source: 'ATTEMPT', url: photo.url } })
+  })
+
+  test('refuses something that is not a JPEG, storing nothing', async () => {
+    const id = await createdId()
+    const result = await execute(`
+      mutation {
+        recordAttempt(input: {
+          recipeId: "${id}", versionNumber: 1, rating: 4, photo: "aGVsbG8="
+        }) { number }
+      }
+    `)
+    expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
+    expect(fakeBucket().objects.size).toBe(0)
+    expect(fake.snapshot('recipe-versions').get(`${id}_1`)).not.toHaveProperty('rating')
+  })
+
+  test('the recipe’s own photo covers it until an attempt brings one', async () => {
+    const id = await createdId()
+    const result = await execute(`
+      mutation {
+        updateRecipePhoto(recipeId: "${id}", photo: { image: "${picture}", thumbnail: "${thumbnail}" }) {
+          cover { source }
+          photo { url }
+        }
+      }
+    `)
+    expect(result.errors).toBeUndefined()
+    expect(result.data?.updateRecipePhoto).toMatchObject({ cover: { source: 'RECIPE' } })
+
+    const cleared = await execute(`
+      mutation { updateRecipePhoto(recipeId: "${id}", photo: null) { cover { source } photo { url } } }
+    `)
+    expect(cleared.data?.updateRecipePhoto).toEqual({ cover: null, photo: null })
+  })
+
+  test('a generated illustration says so, and a path outside the cook’s folder is never signed', async () => {
+    const id = await createdId()
+    const stored = fake.snapshot('recipes').get(id) ?? {}
+    fake.seed('recipes', id, {
+      ...stored,
+      illustration: {
+        path: `users/user-1/recipes/${id}/illustration/a.jpg`,
+        thumbnailPath: `users/user-1/recipes/${id}/illustration/a-thumb.jpg`,
+      },
+    })
+    const read = await execute(`{ recipe(id: "${id}") { cover { source } illustration { url } } }`)
+    expect(read.data?.recipe).toMatchObject({ cover: { source: 'ILLUSTRATION' } })
+
+    fake.seed('recipes', id, {
+      ...stored,
+      photo: { path: 'users/user-2/x.jpg', thumbnailPath: 'users/user-2/x.jpg' },
+    })
+    const foreign = await execute(`{ recipe(id: "${id}") { cover { url } photo { url } } }`)
+    expect(foreign.data?.recipe).toEqual({ cover: null, photo: null })
   })
 })

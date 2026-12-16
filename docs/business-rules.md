@@ -205,6 +205,32 @@ launched it from — never guessed from the source.
   leave it alone: they change nothing the cook wrote, and moving a version to another month
   behind their back is a lie.
 
+## Photos — what a recipe is shown with
+
+Three kinds of picture, never confused:
+
+- **The photo of an attempt** (`RecipeVersion.photo`) — the plate that was made. It is part of
+  the outcome, written by both attempt flows (`recordAttempt`, and `acceptProposal` when a cook
+  came with the proposal: on `basedOn`, or on the version created when `cooked`). Like the
+  remarks, a re-cook replaces it, and a re-cook without one erases it.
+- **The recipe's own photo** (`Recipe.photo`) — the dish as it should look, set and removed
+  from the edit sheet (`updateRecipePhoto`). Filing, not cooking: no version, no new date.
+- **A generated illustration** (`Recipe.illustration`) — written only by the illustration
+  backfill (`scripts/backfill-recipe-illustrations.ts`) for a recipe with no photo at all. It is
+  never an attempt, never counted as one, never written over a photo, and always shown labelled
+  as generated (`CoverSource.ILLUSTRATION`).
+
+**Which one is shown** (`cover`, `versionCover`): the photo of the attempt the recipe opens on
+(`versionToOpen`, denormalized as `Recipe.attemptPhoto` by `tally` so a library page reads no
+version), then the recipe's own photo, then the illustration, then the app's placeholder. On the
+sheet, the version on screen stands in for the one it opens on.
+
+**Privacy.** Photos are private: one folder per cook in a bucket nobody but the function reads,
+signed links that expire within a day, and nothing signed outside the reader's own folder.
+Deleting a version, a recipe or the account deletes its photos; copying a version duplicates its
+photo into the copy's folder (two recipes never share an object); a restore drops photo paths
+outside the cook's folder and sweeps the pictures nothing points to any more.
+
 ## Composition — a recipe is made of other recipes
 
 A bread is two recipes: the poolish and the dough. **A recipe holds the recipes it is made of** —

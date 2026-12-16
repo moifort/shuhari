@@ -1,4 +1,4 @@
-import { versionToOpen } from '~/domain/recipe/business-rules'
+import { cover, versionToOpen } from '~/domain/recipe/business-rules'
 import {
   type CoffeeBeans,
   type CoffeeContent,
@@ -15,6 +15,7 @@ import type { VersionContent } from '~/domain/recipe/content/types'
 import { type RecipeLibraryPage, RecipeQuery } from '~/domain/recipe/query'
 import type { CoffeeVocabulary } from '~/domain/recipe/vocabulary'
 import { builder } from '~/domain/shared/graphql/builder'
+import { PhotoStorage } from '~/system/photo'
 import type {
   Component,
   Ingredient,
@@ -32,6 +33,7 @@ import {
   TagIconEnum,
   VersionOriginKindEnum,
 } from './enums'
+import { CoverType, ownCover, ownPhoto, PhotoType } from './photo'
 
 export const IngredientType = builder.objectRef<Ingredient>('Ingredient').implement({
   description:
@@ -605,12 +607,22 @@ export const VersionType = builder.objectRef<RecipeVersion>('Version').implement
         'is spot on"`. `null` until you have cooked it.',
       resolve: ({ remarks }) => remarks ?? null,
     }),
-    photoUrl: t.string({
+    photo: t.field({
+      type: PhotoType,
       nullable: true,
       description:
-        'A link to the photo of the result, e.g. `"https://…/lasagna.jpg"` (always `null` for ' +
-        'now — photos aren’t stored yet)',
-      resolve: () => null,
+        'The photo of the plate this attempt produced. `null` until you cook it with a photo; ' +
+        'a re-cook replaces it. Never a generated picture — see `Recipe.cover` for those.',
+      resolve: ({ photo }, _a, { userId }) => ownPhoto(userId, photo),
+    }),
+    photoUrl: t.string({
+      nullable: true,
+      deprecationReason: 'Read `photo { url }`.',
+      description: 'A link to the photo of the result — `photo.url`, kept for older apps',
+      resolve: ({ photo }, _a, { userId }) => {
+        const own = ownPhoto(userId, photo)
+        return own ? PhotoStorage.url(own.path) : null
+      },
     }),
   }),
 })
@@ -739,6 +751,34 @@ RecipeType.implement({
         'it. The mirror of `components`, derived, never set: link from the recipe that uses it. ' +
         'Empty when nothing does.',
       resolve: async ({ id }, _a, { userId }) => RecipeQuery.usedBy(userId, id),
+    }),
+    // Read off the recipe document alone (`attemptPhoto` is denormalized by `tally`),
+    // so a library page picks its covers without reading a version.
+    cover: t.field({
+      type: CoverType,
+      nullable: true,
+      description:
+        'The picture to show the recipe with — in a library row and atop its sheet. Chosen in ' +
+        'this order: the photo of the attempt it opens on, the photo you gave the recipe, a ' +
+        'generated illustration (`source: ILLUSTRATION`, to be labelled as such). `null` when ' +
+        'it has none — show a placeholder.',
+      resolve: (recipe, _a, { userId }) => ownCover(userId, cover(recipe)),
+    }),
+    photo: t.field({
+      type: PhotoType,
+      nullable: true,
+      description:
+        'The photo you gave the recipe itself (see updateRecipePhoto), `null` when you gave none. ' +
+        'Shown when the version on screen has no photo of its own.',
+      resolve: ({ photo }, _a, { userId }) => ownPhoto(userId, photo),
+    }),
+    illustration: t.field({
+      type: PhotoType,
+      nullable: true,
+      description:
+        'A picture generated for this recipe because it had no photo — not a real plate. ' +
+        'Shown last, after any photo, and always labelled as generated. `null` when none was made.',
+      resolve: ({ illustration }, _a, { userId }) => ownPhoto(userId, illustration),
     }),
     // The recipe's best attempt rating across its cooked versions, read off the
     // recipe document (`tally`).

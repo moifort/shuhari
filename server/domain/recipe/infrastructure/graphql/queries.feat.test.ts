@@ -307,6 +307,18 @@ describe('recipeIndex query', () => {
     expect(fake.queryReads - before).toBe(1)
   })
 
+  test('draws whole library rows off the recipe documents alone', async () => {
+    const before = { queries: fake.queryReads, docs: fake.docReads }
+    const result = await execute(
+      'query { recipeIndex(types: [DISH]) { id tags { label } favorite updatedAt versionCount ' +
+        'toTestCount bestRating cover { source } } }',
+    )
+
+    expect(result.errors).toBeUndefined()
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.docReads - before.docs).toBe(0)
+  })
+
   test('keeps to the types of the tab asking', async () => {
     const result = await execute('query { recipeIndex(types: [COFFEE]) { title } }')
 

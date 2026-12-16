@@ -486,11 +486,18 @@ export const RecordAttemptInput = builder.inputType('RecordAttemptInput', {
       type: 'Remarks',
       description: 'Your remarks on how it turned out, e.g. `"Still a touch too sweet"` (optional)',
     }),
-    // Placeholder: accepted but not yet persisted — recordAttempt never stores a
-    // photoPath and photoUrl resolves null until GCS photo storage is
-    // provisioned. Kept on the contract so the app can send it without a schema change.
+    // A bare picture is still accepted, from apps released before the thumbnail
+    // existed: it is then stored once and read for both.
     photo: t.string({
-      description: 'Base64 JPEG of the result, e.g. `"/9j/4AAQSkZJRg…"` (optional; not yet stored)',
+      description:
+        'Base64 JPEG of the plate, downscaled to at most 2048 px, e.g. `"/9j/4AAQSkZJRg…"` ' +
+        '(optional). Replaces the photo of a previous cook of this version; leaving it out ' +
+        'erases that photo, like the remarks.',
+    }),
+    photoThumbnail: t.string({
+      description:
+        'Base64 JPEG thumbnail of `photo`, at most 640 px, read by list rows (optional; the ' +
+        'picture is used when it is missing)',
     }),
   }),
 })

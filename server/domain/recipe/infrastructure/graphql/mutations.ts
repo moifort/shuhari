@@ -21,6 +21,7 @@ import {
   VersionStepInput,
   versionContentInput,
 } from './inputs'
+import { PhotoInput, photoUpload } from './photo'
 import { RecipeType, VersionType } from './types'
 
 builder.mutationField('createRecipe', (t) =>
@@ -111,7 +112,7 @@ builder.mutationField('copyVersion', (t) =>
       }),
     },
     resolve: async (_root, { recipeId, number, title }, { userId }) => {
-      const result = await RecipeCommand.copyVersion(userId, { recipeId, number, title })
+      const result = await RecipeUseCase.copyVersion(userId, { recipeId, number, title })
       return match(result)
         .with('not-found', domainError)
         .with(P.not(P.string), (recipe) => recipe)
@@ -210,7 +211,7 @@ builder.mutationField('deleteVersion', (t) =>
       }),
     },
     resolve: async (_root, { recipeId, number }, { userId }) => {
-      const result = await RecipeCommand.removeVersion(userId, recipeId, number)
+      const result = await RecipeUseCase.removeVersion(userId, recipeId, number)
       return match(result)
         .with('not-found', domainError)
         .with(P.not(P.string), () => true)
@@ -824,15 +825,57 @@ builder.mutationField('recordAttempt', (t) =>
       }),
     },
     resolve: async (_root, { input }, { userId }) => {
-      const result = await RecipeCommand.recordAttempt(userId, {
-        recipeId: input.recipeId,
-        versionNumber: input.versionNumber,
-        rating: input.rating,
-        ...(input.remarks ? { remarks: input.remarks } : {}),
-      })
+      const upload = photoUpload(input.photo, input.photoThumbnail)
+      const result = await RecipeUseCase.recordAttempt(
+        userId,
+        {
+          recipeId: input.recipeId,
+          versionNumber: input.versionNumber,
+          rating: input.rating,
+          ...(input.remarks ? { remarks: input.remarks } : {}),
+        },
+        upload,
+      )
       return match(result)
         .with('not-found', domainError)
         .with(P.not(P.string), (recorded) => recorded)
+        .exhaustive()
+    },
+  }),
+)
+
+builder.mutationField('updateRecipePhoto', (t) =>
+  t.field({
+    type: RecipeType,
+    description: [
+      'Give a recipe a photo of its own — the dish as it should look — or take it off by sending ' +
+        '`photo: null`. It replaces the previous one. Shown when the version on screen has no ' +
+        'photo of its own, and always before a generated illustration. Creates no version and ' +
+        'moves no date. Returns the recipe.',
+      '',
+      '```graphql',
+      'updateRecipePhoto(recipeId: "9f1c-a3b2", photo: { image: "/9j/…", thumbnail: "/9j/…" }) {',
+      '  cover { source url }',
+      '}',
+      '```',
+    ].join('\n'),
+    args: {
+      recipeId: t.arg({
+        type: 'RecipeId',
+        required: true,
+        description: 'Which recipe, e.g. the id of `"Grandma’s lasagna"`',
+      }),
+      photo: t.arg({
+        type: PhotoInput,
+        description: 'The photo to give it, or `null` to take its photo off',
+      }),
+    },
+    resolve: async (_root, { recipeId, photo }, { userId }) => {
+      const upload = photo ? photoUpload(photo.image, photo.thumbnail) : undefined
+      const result = await RecipeUseCase.updatePhoto(userId, recipeId, upload)
+      return match(result)
+        .with('not-found', domainError)
+        .with(P.not(P.string), (recipe) => recipe)
         .exhaustive()
     },
   }),

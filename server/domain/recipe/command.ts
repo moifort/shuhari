@@ -22,6 +22,7 @@ import type {
   ComponentScale,
   DishCategory,
   Ingredient,
+  Photo,
   Rating,
   Recipe,
   RecipeId,
@@ -83,7 +84,7 @@ export type NewRecipeInput = {
 export type Attempt = {
   rating: Rating
   remarks?: Remarks
-  photoPath?: string
+  photo?: Photo
 }
 
 export type NewVersionInput = {
@@ -140,6 +141,13 @@ export type CopyVersionInput = {
   recipeId: RecipeId
   number: VersionNumberT
   title: RecipeTitle
+  // The copy's id, when the caller needed it ahead — to copy the version's photo into
+  // the new recipe's own folder before the copy is written.
+  id?: RecipeId
+  // The copy's own duplicate of the version's photo. Never the original's: two
+  // recipes sharing one object would lose it the day either is deleted. Left out,
+  // the copy carries no photo.
+  photo?: Photo
 }
 
 export type RecordAttemptInput = {
@@ -149,7 +157,7 @@ export type RecordAttemptInput = {
   // Absent when the cook was rated without a word written about it — a bare rating
   // ends the flow, it never asks the AI for anything.
   remarks?: Remarks
-  photoPath?: string
+  photo?: Photo
 }
 
 export namespace RecipeCommand {
@@ -220,7 +228,7 @@ export namespace RecipeCommand {
       if (!version) return 'not-found' as const
       const now = new Date()
       const recipe: Recipe = {
-        id: randomRecipeId(),
+        id: input.id ?? randomRecipeId(),
         userId,
         type: source.type,
         // Type, course and brew method are the recipe's identity, and the copy is the
@@ -242,6 +250,8 @@ export namespace RecipeCommand {
         ...(version.rating !== undefined ? { bestRating: version.rating } : {}),
         versionCount: Count(1),
         toTestCount: Count(0),
+        // The one version opens the copy, so its photo is the copy's cover.
+        ...(input.photo ? { attemptPhoto: input.photo } : {}),
         // What the recipe is filed under is part of that identity, and comes along.
         ...(source.tags ? { tags: source.tags } : {}),
       }
@@ -267,7 +277,7 @@ export namespace RecipeCommand {
         ...(version.executedAt ? { executedAt: version.executedAt } : {}),
         ...(version.rating !== undefined ? { rating: version.rating } : {}),
         ...(version.remarks ? { remarks: version.remarks } : {}),
-        ...(version.photoPath ? { photoPath: version.photoPath } : {}),
+        ...(input.photo ? { photo: input.photo } : {}),
       }
       const teach = await vocabularyLesson(userId, version.content, tx)
       await repository.save(recipe, tx)
@@ -364,6 +374,24 @@ export namespace RecipeCommand {
     rewritten(userId, input.recipeId, input.versionNumber, (version) =>
       cooked(version, input, new Date()),
     )
+
+  // Give the recipe a photo of its own, or take it off (`undefined`) — the dish as it
+  // should look, chosen from the edit sheet. Filing, not cooking: no version is
+  // created and nothing is redated. Hands back the photo it replaced, which the
+  // caller deletes once the write has landed.
+  export const updatePhoto = async (
+    userId: UserId,
+    recipeId: RecipeId,
+    photo: Photo | undefined,
+  ): Promise<{ recipe: Recipe; replaced?: Photo } | 'not-found'> =>
+    transactionally(async (tx) => {
+      const recipe = await repository.findBy(userId, recipeId, tx)
+      if (!recipe) return 'not-found' as const
+      const { photo: replaced, ...rest } = recipe
+      const updated: Recipe = { ...rest, ...(photo ? { photo } : {}) }
+      await repository.save(updated, tx)
+      return { recipe: updated, ...(replaced ? { replaced } : {}) }
+    })
 
   // Say that this recipe is made of another one — the bread's poolish, the ravioli's
   // pasta dough — and how much of it it takes (`scale`: 0.2 is a fifth of what that
@@ -529,7 +557,7 @@ export namespace RecipeCommand {
       if (!target) return 'not-found' as const
       if (versions.length === 1) {
         repository.remove(recipeId, versions, tx)
-        return undefined
+        return { removed: 'recipe' as const }
       }
       // The children iterate on what the deleted version iterated on — its own base,
       // or nothing when it was a root. Bookkeeping, not an edit: their `updatedAt`
@@ -550,7 +578,7 @@ export namespace RecipeCommand {
       for (const child of rebased) await repository.saveVersion(child, tx)
       await repository.removeVersion(recipeId, number, tx)
       await repository.save(restamped(recipe, remaining), tx)
-      return undefined
+      return { removed: 'version' as const, photo: target.photo }
     })
 
   export const remove = async (userId: UserId, recipeId: RecipeId) =>
@@ -577,7 +605,7 @@ export namespace RecipeCommand {
       userId,
       recipes.map((recipe) => {
         const lineage = versions.filter(({ recipeId }) => recipeId === recipe.id)
-        const { bestRating: _stale, ...rest } = recipe
+        const { bestRating: _stale, attemptPhoto: _derived, ...rest } = recipe
         return { ...rest, standing: standing(lineage), ...tally(lineage) }
       }),
       versions,
@@ -615,7 +643,7 @@ export namespace RecipeCommand {
   // `favorite` and `bestRating` are dropped rather than set to nothing — the
   // full-document write erases them, and absence is the single spelling of both.
   const restamped = (recipe: Recipe, versions: RecipeVersion[]): Recipe => {
-    const { favorite: _derived, bestRating: _tallied, ...rest } = recipe
+    const { favorite: _derived, bestRating: _tallied, attemptPhoto: _opened, ...rest } = recipe
     return {
       ...rest,
       updatedAt: lastWorkedOn(versions),
@@ -716,17 +744,17 @@ export namespace RecipeCommand {
   // (`recordAttempt`) or rode along with the iteration it asked for (`addVersion`).
   const cooked = (
     version: RecipeVersion,
-    attempt: { rating: Rating; remarks?: Remarks; photoPath?: string },
+    attempt: { rating: Rating; remarks?: Remarks; photo?: Photo },
     now: Date,
   ): RecipeVersion => {
-    const { photoPath: _replacedPhoto, remarks: _replacedRemarks, toTest: _owed, ...rest } = version
+    const { photo: _replacedPhoto, remarks: _replacedRemarks, toTest: _owed, ...rest } = version
     return {
       ...rest,
       updatedAt: now,
       executedAt: now,
       rating: attempt.rating,
       ...(attempt.remarks ? { remarks: attempt.remarks } : {}),
-      ...(attempt.photoPath ? { photoPath: attempt.photoPath } : {}),
+      ...(attempt.photo ? { photo: attempt.photo } : {}),
     }
   }
 

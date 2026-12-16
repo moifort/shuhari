@@ -211,8 +211,8 @@ sets `event.context.userId`.
 
 ### System Layer (`server/system/`)
 
-Infrastructure concerns: `ai` (Gemini), `electrolux` (the connected oven), `config`,
-`migration`, `firebase` (`db()`), `request-cache`. It also hosts two mini-domains that follow
+Infrastructure concerns: `ai` (Gemini), `electrolux` (the connected oven), `photo` (the private
+photo bucket), `config`, `migration`, `firebase` (`db()`, `photoBucket()`), `request-cache`. It also hosts two mini-domains that follow
 the domain rules: `changelog` (application release notes) and `portability` (user-data
 export/import).
 
@@ -283,6 +283,30 @@ bottom-only, pizza or defrost) and a superset in other ways (cleaning cycles, ai
 `PROGRAM_CODES` is **partial**: a function the oven lacks is refused by name
 (`program-unsupported`) rather than being removed from the vocabulary or silently swapped for a
 different heat.
+
+**`photo` — the private photo bucket.** The only module that touches Cloud Storage
+(`PhotoStorage`: store, copy, remove, remove a prefix, sweep, sign). It knows nothing of what a
+photo is OF: the recipe domain derives the folder (`users/{userId}/recipes/{recipeId}/…`,
+`business-rules.ts`) and keeps the paths; the bucket (`infra/storage.tf`, `NITRO_PHOTO_BUCKET`)
+refuses every client and every public reader. Four choices that hold it together:
+
+- **The app downscales, the server checks.** The function has no image codec: the app sends a
+  JPEG of at most 2048 px and a thumbnail of at most 640 px, and `Jpeg` (`primitives.ts`) reads
+  the frame header — never a pixel — to refuse anything that is not a JPEG or exceeds the bounds
+  (`limits.ts`). An app that sends no thumbnail gets its picture stored once and read for both.
+- **Paths never leave the server.** GraphQL hands out V4 signed links, minted for a fixed
+  six-hour window (`accessibleAt` rounded down) so the same photo signs to the same URL and the
+  app's image cache hits; a link is only ever signed for a path inside the reader's own folder
+  (`ownsPhoto`), so a tampered or foreign backup cannot read someone else's picture. Signing
+  goes through IAM `signBlob` as the runtime SA itself (`roles/iam.serviceAccountTokenCreator`
+  on its own identity) — no key file exists.
+- **Bucket and Firestore never share a transaction, so the order is the guarantee**
+  (`RecipeUseCase`): an upload lands before the document that points to it (a refused command
+  drops it at once), and a replaced or deleted photo goes after the document stopped pointing to
+  it. A failed delete leaves an orphan the restore sweep collects, never a broken link.
+- **Deleted means deleted, after a week.** The bucket is versioned so a photo can be recovered
+  alongside a Firestore point-in-time recovery, and a lifecycle rule deletes noncurrent objects
+  after seven days — the same window ([data-recovery](data-recovery.md)).
 
 ## Cross-Domain Rules
 

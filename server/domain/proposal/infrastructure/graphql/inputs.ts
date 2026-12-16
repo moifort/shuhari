@@ -67,9 +67,14 @@ export const ProposalInput = builder.inputType('ProposalInput', {
         'What you noticed on that cook, e.g. `"Still a touch too sweet"` — the remarks this ' +
         'version answers (leave out when the proposal came from requestImprovement)',
     }),
-    // Placeholder, same as RecordAttemptInput.photo: accepted but not yet stored.
+    // Stored with the attempt, like RecordAttemptInput.photo.
     photo: t.string({
-      description: 'Base64 JPEG of that cook, e.g. `"/9j/4AAQSkZJRg…"` (optional; not yet stored)',
+      description:
+        'Base64 JPEG of that cook, downscaled to at most 2048 px, e.g. `"/9j/4AAQSkZJRg…"` — ' +
+        'stored on the version the rating lands on (optional; ignored without a `rating`)',
+    }),
+    photoThumbnail: t.string({
+      description: 'Base64 JPEG thumbnail of `photo`, at most 640 px (optional)',
     }),
   }),
 })

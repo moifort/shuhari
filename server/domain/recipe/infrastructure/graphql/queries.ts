@@ -89,10 +89,12 @@ builder.queryField('recipeIndex', (t) =>
   t.field({
     type: [RecipeType],
     description: [
-      'The index of your notebook: every recipe at once, unpaginated, to search by title on the ' +
-        'device. Ask it for what names a recipe — `id`, `title`, `category`, `method`, ' +
-        '`favorite` — and leave the per-version fields (`bestRating`, `versions`…) to `recipes` ' +
-        'and `recipe`: here they would load the lineage of the whole library.',
+      'The index of your notebook: every recipe at once, unpaginated, to search by title and ' +
+        'filter (favourites, recipes to test) on the device. Ask it for what the recipe ' +
+        'document holds — `id`, `title`, `category`, `method`, `tags`, `favorite`, ' +
+        '`versionCount`, `toTestCount`, `bestRating`, `updatedAt`, `cover` — and leave the ' +
+        'lineage fields (`versions`, `versionToOpen`…) to `recipes` and `recipe`: here they would ' +
+        'load the lineage of the whole library.',
       '',
       '```graphql',
       'recipeIndex(types: [DISH, THERMOMIX]) { id title category favorite }',

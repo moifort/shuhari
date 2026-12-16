@@ -1,6 +1,6 @@
 import { EntitlementCommand } from '~/domain/entitlement/command'
 import { QuotaCommand } from '~/domain/quota/command'
-import { RecipeCommand } from '~/domain/recipe/command'
+import { RecipeUseCase } from '~/domain/recipe/use-case'
 import type { UserId } from '~/domain/shared/types'
 import { auth } from '~/system/firebase'
 
@@ -17,7 +17,8 @@ export namespace AccountUseCase {
   /// What this cannot do is end a subscription. Only the App Store can, at the cook's
   /// own request — the app says so before it deletes anything.
   export const remove = async (userId: UserId): Promise<void> => {
-    await RecipeCommand.forget(userId)
+    // The notebook and every photo in it — the documents first, then the bucket.
+    await RecipeUseCase.forget(userId)
     await QuotaCommand.forget(userId)
     await EntitlementCommand.forget(userId)
     await auth().deleteUser(userId)

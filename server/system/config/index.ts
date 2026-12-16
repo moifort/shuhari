@@ -7,6 +7,7 @@ import {
   ElectroluxApiKey,
   ElectroluxRefreshToken,
   GoogleApiKey,
+  PhotoBucket,
   PremiumUserIds,
 } from '~/system/config/primitives'
 
@@ -34,6 +35,11 @@ export const config = () => {
       return runtimeConfig.appleEnvironment
         ? AppleEnvironment(runtimeConfig.appleEnvironment)
         : undefined
+    },
+    // The private bucket holding the cooks' photos (infra/storage.tf). Required the
+    // moment a photo is read or written, and only then.
+    get photoBucket() {
+      return PhotoBucket(runtimeConfig.photoBucket)
     },
     // The connected oven: all three or nothing. Read together so the feature can
     // never be half-on — a key without an owner would drive somebody else's oven.

@@ -16,6 +16,7 @@ import type {
   Remarks,
   VersionNumber,
 } from '~/domain/recipe/types'
+import { RecipeUseCase } from '~/domain/recipe/use-case'
 import type { Plan, UserId } from '~/domain/shared/types'
 import { Ai } from '~/system/ai'
 import type {
@@ -26,6 +27,7 @@ import type {
   ImportSource,
   ImportStep,
 } from '~/system/ai/types'
+import type { PhotoUpload } from '~/system/photo/types'
 import type { AcceptedProposal, Proposal } from './types'
 
 // Turn the untrusted AI proposal into branded, discriminated content. A dish keeps
@@ -408,14 +410,35 @@ export namespace ProposalUseCase {
   // `cooked` flips the whole thing over: the version accepted is one the cook has
   // already made (a change of theirs, transcribed), so it owes no try and the attempt
   // lands on IT rather than on the version it iterates from.
-  export const accept = async (userId: UserId, recipeId: RecipeId, proposal: AcceptedProposal) =>
-    RecipeCommand.addVersion(userId, recipeId, {
-      change: proposal.changeSummary,
-      basedOn: proposal.basedOn,
-      ...(proposal.rationale ? { why: proposal.rationale } : {}),
-      content: proposal.content,
-      tips: proposal.tips,
-      ...(proposal.attempt ? { attempt: proposal.attempt } : {}),
-      ...(proposal.cooked ? { cooked: true as const } : {}),
-    })
+  // The photo of that plate, when there is one, is stored first and lands with the
+  // attempt; on the version iterated from, it replaces the photo of its previous cook.
+  export const accept = async (
+    userId: UserId,
+    recipeId: RecipeId,
+    proposal: AcceptedProposal,
+    photo?: PhotoUpload,
+  ) => {
+    const upload = proposal.attempt ? photo : undefined
+    // The attempt lands on `basedOn` unless the version created is the plate itself:
+    // only then does an older photo get replaced.
+    const replaced =
+      proposal.attempt && !proposal.cooked
+        ? await RecipeUseCase.attemptPhotoOf(recipeId, proposal.basedOn)
+        : undefined
+    const result = await RecipeUseCase.withAttemptPhoto(userId, recipeId, upload, (stored) =>
+      RecipeCommand.addVersion(userId, recipeId, {
+        change: proposal.changeSummary,
+        basedOn: proposal.basedOn,
+        ...(proposal.rationale ? { why: proposal.rationale } : {}),
+        content: proposal.content,
+        tips: proposal.tips,
+        ...(proposal.attempt
+          ? { attempt: { ...proposal.attempt, ...(stored ? { photo: stored } : {}) } }
+          : {}),
+        ...(proposal.cooked ? { cooked: true as const } : {}),
+      }),
+    )
+    if (typeof result !== 'string') await RecipeUseCase.forgetPhotos([replaced])
+    return result
+  }
 }

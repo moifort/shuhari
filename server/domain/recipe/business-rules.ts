@@ -4,16 +4,20 @@ import {
   BREW_METHOD_VALUES,
   type BrewMethod,
   type Component,
+  type Cover,
   DISH_CATEGORY_VALUES,
   type DishCategory,
+  type Photo,
   type Rating,
   type Recipe,
+  type RecipeId,
   type RecipeType,
   type RecipeVersion,
   type Tag,
   type VersionNumber,
 } from '~/domain/recipe/types'
 import { Count } from '~/domain/shared/primitives'
+import type { UserId } from '~/domain/shared/types'
 
 // A version that has been cooked and rated (a `rating` is present) — the subset
 // bestRating ranks over.
@@ -99,16 +103,65 @@ export const toTestCount = (versions: RecipeVersion[]): number =>
 // holds, how many still owe a try. Denormalized onto the recipe document
 // (`Recipe.bestRating`, `versionCount`, `toTestCount`) so a page of the library
 // never reads a version, like `standing` for the order.
+// The photo of the attempt it opens on rides along for the same reason: the row's
+// cover is chosen from it first (`cover`). An empty lineage — a recipe being
+// restored without its versions — opens on nothing and carries no photo.
 export const tally = (
   versions: RecipeVersion[],
-): Pick<Recipe, 'bestRating' | 'versionCount' | 'toTestCount'> => {
+): Pick<Recipe, 'bestRating' | 'versionCount' | 'toTestCount' | 'attemptPhoto'> => {
   const best = bestRating(versions)
+  const opened = versions.length > 0 ? versionToOpen(versions) : undefined
   return {
     ...(best ? { bestRating: best.rating } : {}),
     versionCount: Count(versions.length),
     toTestCount: Count(toTestCount(versions)),
+    ...(opened?.photo ? { attemptPhoto: opened.photo } : {}),
   }
 }
+
+// The picture a recipe is shown with, or nothing — the app then draws its
+// placeholder. A real photo always wins over a generated one: the attempt the recipe
+// opens on first (it is what the sheet shows), then the photo the cook gave the
+// recipe, and only then the illustration generated for it.
+export const cover = (
+  recipe: Pick<Recipe, 'attemptPhoto' | 'photo' | 'illustration'>,
+): Cover | undefined => {
+  if (recipe.attemptPhoto) return { source: 'attempt', photo: recipe.attemptPhoto }
+  if (recipe.photo) return { source: 'recipe', photo: recipe.photo }
+  if (recipe.illustration) return { source: 'illustration', photo: recipe.illustration }
+  return undefined
+}
+
+// The picture the sheet shows for one version: that version's own photo, then the
+// recipe's — the same order as `cover`, read from the version on screen.
+export const versionCover = (
+  recipe: Pick<Recipe, 'photo' | 'illustration'>,
+  version: Pick<RecipeVersion, 'photo'>,
+): Cover | undefined => cover({ ...recipe, attemptPhoto: version.photo })
+
+// Where a cook's photos live in the bucket. Every path starts with the cook's own
+// folder, so a whole account goes with one prefix and a path read back from storage
+// (a restored backup) is checked against it before it is ever signed (`ownsPhoto`).
+export const userPhotoFolder = (userId: UserId) => `users/${userId}/`
+export const recipePhotoFolder = (userId: UserId, recipeId: RecipeId) =>
+  `${userPhotoFolder(userId)}recipes/${recipeId}/`
+export const attemptPhotoFolder = (userId: UserId, recipeId: RecipeId) =>
+  `${recipePhotoFolder(userId, recipeId)}attempts/`
+export const coverPhotoFolder = (userId: UserId, recipeId: RecipeId) =>
+  `${recipePhotoFolder(userId, recipeId)}photo/`
+export const illustrationFolder = (userId: UserId, recipeId: RecipeId) =>
+  `${recipePhotoFolder(userId, recipeId)}illustration/`
+
+export const ownsPhoto = (userId: UserId, photo: Photo): boolean =>
+  photo.path.startsWith(userPhotoFolder(userId)) &&
+  photo.thumbnailPath.startsWith(userPhotoFolder(userId))
+
+// Every photo a notebook points to — what a sweep must keep.
+export const referencedPhotos = (recipes: Recipe[], versions: RecipeVersion[]): Photo[] =>
+  [
+    ...recipes.flatMap(({ photo, illustration }) => [photo, illustration]),
+    ...versions.map(({ photo }) => photo),
+  ].filter((photo): photo is Photo => photo !== undefined)
 
 // Whether the recipe belongs in the favourites lens: any version hearted is enough.
 // Deliberately not `versionToOpen(versions).favorite` — the heart is a mark the cook

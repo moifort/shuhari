@@ -1,5 +1,6 @@
 import type { VersionContent } from '~/domain/recipe/content/types'
 import type {
+  Photo,
   Rating,
   RecipeId,
   Remarks,
@@ -66,5 +67,8 @@ export type RecipeVersion = {
   executedAt?: Date
   rating?: Rating
   remarks?: Remarks
-  photoPath?: string // GCS object path; never exposed raw (see photoUrl)
+  // The photo of the plate that was made — part of the outcome, so it is replaced
+  // (or erased) by a re-cook like the remarks. Only a cook writes it: a generated
+  // illustration is the RECIPE's (`Recipe.illustration`), never an attempt's.
+  photo?: Photo
 }

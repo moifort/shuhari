@@ -335,8 +335,44 @@ const holder = { current: createFakeFirestore() }
 /// the deletion happened and that it happened after the data went.
 export const deletedUsers: string[] = []
 
+// The private photo bucket, faked: objects held in memory by path, so a test can
+// assert what was stored and what was deleted. Signed links are deterministic
+// (`https://storage.test/<path>`) so a test can read them back.
+export const createFakeBucket = () => {
+  const objects = new Map<string, Buffer>()
+  const file = (name: string) => ({
+    name,
+    save: async (bytes: Buffer) => {
+      objects.set(name, bytes)
+    },
+    delete: async (_options?: { ignoreNotFound?: boolean }) => {
+      objects.delete(name)
+    },
+    copy: async (destination: { name: string }) => {
+      const bytes = objects.get(name)
+      if (!bytes) throw new Error(`No such object: ${name}`)
+      objects.set(destination.name, bytes)
+    },
+    getSignedUrl: async (_config: unknown) => [`https://storage.test/${name}`] as [string],
+  })
+  return {
+    objects,
+    file,
+    getFiles: async ({ prefix }: { prefix: string }) =>
+      [[...objects.keys()].filter((name) => name.startsWith(prefix)).map(file)] as const,
+    deleteFiles: async ({ prefix }: { prefix: string }) => {
+      for (const name of [...objects.keys()]) if (name.startsWith(prefix)) objects.delete(name)
+    },
+  }
+}
+
+const bucketHolder = { current: createFakeBucket() }
+
+export const fakeBucket = () => bucketHolder.current
+
 export const resetFakeFirestore = () => {
   holder.current = createFakeFirestore()
+  bucketHolder.current = createFakeBucket()
   deletedUsers.length = 0
   // Give each test a fresh, stable request context so memoizedPerRequest() caches
   // within the test (mirroring one HTTP request) and is cleared between tests.
@@ -355,4 +391,4 @@ export const fakeAuth = () => ({
 
 /// The whole `~/system/firebase` module, faked. Pass this factory itself to
 /// `mock.module` — see the note at the top of this file.
-export const fakeFirebase = () => ({ db: fakeDb, auth: fakeAuth })
+export const fakeFirebase = () => ({ db: fakeDb, auth: fakeAuth, photoBucket: fakeBucket })

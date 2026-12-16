@@ -14,6 +14,7 @@ import type {
   Ingredient,
   IngredientName,
   IngredientQuantity,
+  Photo,
   Rating,
   Recipe,
   RecipeId,
@@ -37,6 +38,10 @@ const { RecipeCommand } = await import('~/domain/recipe/command')
 const repository = await import('~/domain/recipe/infrastructure/repository')
 
 const userId = 'user-1' as UserId
+const firstTry = {
+  path: 'users/user-1/recipes/r/attempts/first-try.jpg',
+  thumbnailPath: 'users/user-1/recipes/r/attempts/first-try-thumb.jpg',
+} as Photo
 const ingredient = (n: string, q: string): Ingredient => ({
   name: n as IngredientName,
   quantity: q as IngredientQuantity,
@@ -733,7 +738,7 @@ describe('RecipeCommand.removeVersion', () => {
     const transactionsBefore = fake.transactions.length
 
     const result = await RecipeCommand.removeVersion(userId, recipe.id, 2 as VersionNumber)
-    expect(result).toBeUndefined()
+    expect(result).toEqual({ removed: 'version', photo: undefined })
 
     expect(fake.snapshot('recipe-versions').has(`${recipe.id}_2`)).toBe(false)
     // v3 iterated on v2; it now iterates on what v2 iterated on.
@@ -761,7 +766,7 @@ describe('RecipeCommand.removeVersion', () => {
     if (typeof recipe === 'string') throw new Error('expected a recipe')
 
     const result = await RecipeCommand.removeVersion(userId, recipe.id, 1 as VersionNumber)
-    expect(result).toBeUndefined()
+    expect(result).toEqual({ removed: 'recipe' })
 
     expect(fake.snapshot('recipes').has(recipe.id)).toBe(false)
     expect(fake.snapshot('recipe-versions').has(`${recipe.id}_1`)).toBe(false)
@@ -913,11 +918,9 @@ describe('RecipeCommand.recordAttempt', () => {
       versionNumber: 1 as VersionNumber,
       rating: 3 as Rating,
       remarks: 'Bof' as Remarks,
-      photoPath: 'photos/first-try.jpg',
+      photo: firstTry,
     })
-    expect(fake.snapshot('recipe-versions').get(`${recipe.id}_1`)?.photoPath).toBe(
-      'photos/first-try.jpg',
-    )
+    expect(fake.snapshot('recipe-versions').get(`${recipe.id}_1`)?.photo).toEqual(firstTry)
 
     const again = await RecipeCommand.recordAttempt(userId, {
       recipeId: recipe.id,
@@ -929,8 +932,10 @@ describe('RecipeCommand.recordAttempt', () => {
 
     // The outcome is rewritten in place: the field is gone from the document, not
     // left behind at its previous value.
-    expect(again).not.toHaveProperty('photoPath')
-    expect(fake.snapshot('recipe-versions').get(`${recipe.id}_1`)).not.toHaveProperty('photoPath')
+    expect(again).not.toHaveProperty('photo')
+    expect(fake.snapshot('recipe-versions').get(`${recipe.id}_1`)).not.toHaveProperty('photo')
+    // Nor is it left on the recipe's cover.
+    expect(fake.snapshot('recipes').get(recipe.id)).not.toHaveProperty('attemptPhoto')
   })
 
   test('returns not-found for an unknown recipe or version', async () => {
@@ -1021,7 +1026,7 @@ describe('RecipeCommand.updateRating', () => {
       versionNumber: 1 as VersionNumber,
       rating: 2 as Rating,
       remarks: 'Trop cuit' as Remarks,
-      photoPath: 'photos/first-try.jpg',
+      photo: firstTry,
     })
     const executedAt = fake.snapshot('recipe-versions').get(`${recipe.id}_1`)?.executedAt as Date
     const transactionsBefore = fake.transactions.length
@@ -1034,12 +1039,12 @@ describe('RecipeCommand.updateRating', () => {
     expect(result.rating).toBe(4 as Rating)
     // Correcting the note is not re-cooking: what the attempt left behind stays.
     expect(result.remarks).toBe('Trop cuit' as Remarks)
-    expect(result.photoPath).toBe('photos/first-try.jpg')
+    expect(result.photo).toEqual(firstTry)
     expect(result.executedAt).toEqual(executedAt)
 
     const stored = fake.snapshot('recipe-versions').get(`${recipe.id}_1`)
     expect(stored?.rating).toBe(4 as Rating)
-    expect(stored?.photoPath).toBe('photos/first-try.jpg')
+    expect(stored?.photo).toEqual(firstTry)
     // No version created, and version + recipe bump land in one transaction.
     expect(fake.snapshot('recipes').get(recipe.id)?.lastVersionNumber).toBe(1 as VersionNumber)
     expect(fake.directWrites).toEqual([])

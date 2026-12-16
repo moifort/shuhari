@@ -86,7 +86,7 @@ resource "google_cloudfunctions2_function" "server" {
     # which is what a shipped app needs (TestFlight and App Review sign in Sandbox).
     environment_variables = {
       NITRO_FIREBASE_PROJECT_ID = google_project.this.project_id
-      NITRO_TRIAL_PHOTOS_BUCKET = google_storage_bucket.trial_photos.name
+      NITRO_PHOTO_BUCKET        = google_storage_bucket.trial_photos.name
       NITRO_APPLE_APP_ID        = var.apple_app_id
       NITRO_PREMIUM_USER_IDS    = var.premium_user_ids
       NITRO_ELECTROLUX_USER_ID  = var.electrolux_user_id

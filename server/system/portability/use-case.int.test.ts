@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { UserId } from '~/domain/shared/types'
-import { fakeFirebase, resetFakeFirestore } from '~/test/fake-firestore'
+import { fakeBucket, fakeFirebase, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', fakeFirebase)
 
@@ -196,5 +196,28 @@ describe('PortabilityUseCase — refusing a payload', () => {
       versions: 0,
     })
     expect(fake.snapshot('recipes').get('r1')?.retiredField).toBe('kept')
+  })
+})
+
+describe('PortabilityUseCase — photos', () => {
+  test('keeps the cook’s own photos, drops one pointing into another folder, sweeps the rest', async () => {
+    seedRecipe('r1', 'Lasagnes')
+    seedVersion('r1', 1)
+    const own = {
+      path: 'users/user-1/recipes/r1/photo/a.jpg',
+      thumbnailPath: 'users/user-1/recipes/r1/photo/a-thumb.jpg',
+    }
+    const backup = JSON.parse(await backupOf())
+    backup.recipes[0].photo = own
+    backup.versions[0].photo = { path: 'users/user-2/x.jpg', thumbnailPath: 'users/user-2/x.jpg' }
+    fakeBucket().objects.set(own.path, Buffer.from('a'))
+    fakeBucket().objects.set(own.thumbnailPath, Buffer.from('a'))
+    fakeBucket().objects.set('users/user-1/recipes/old/attempts/b.jpg', Buffer.from('b'))
+
+    await PortabilityUseCase.importAll(userId, JSON.stringify(backup))
+
+    expect(fake.snapshot('recipes').get('r1')?.photo).toEqual(own)
+    expect(fake.snapshot('recipe-versions').get('r1_1')).not.toHaveProperty('photo')
+    expect([...fakeBucket().objects.keys()].sort()).toEqual([own.path, own.thumbnailPath].sort())
   })
 })

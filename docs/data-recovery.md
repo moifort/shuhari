@@ -15,6 +15,13 @@ the Deploy workflow (since 2026-10-19).
 | Terraform `deletion_policy = ABANDON` (provider default)  | `terraform destroy` leaves the database alone                            | —                     |
 | GCP project soft delete (platform default)                | Deleting the whole project                                               | 30 days               |
 
+**Photos** live in the private bucket (`infra/storage.tf`), versioned: a deleted or replaced
+photo stays as a noncurrent object for **7 days**, then the lifecycle rule deletes it. Restoring
+documents older than that brings back paths whose pictures are gone; the app then shows the
+recipe's next picture, or its placeholder. List and restore a noncurrent object with
+`gcloud storage ls --all-versions gs://<bucket>/users/<uid>/…` and
+`gcloud storage cp gs://<bucket>/<path>#<generation> gs://<bucket>/<path>`.
+
 **Not in place, on purpose:** scheduled Firestore backups, an export to a bucket in another
 project, a lien on the project. So there is **no copy of the data outside the database
 itself**: a deleted database or a project gone past 30 days is unrecoverable.

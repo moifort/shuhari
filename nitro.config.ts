@@ -21,6 +21,8 @@ export default defineNitroConfig({
   },
   runtimeConfig: {
     googleApiKey: '',
+    // NITRO_PHOTO_BUCKET — the private bucket of the cooks' photos.
+    photoBucket: '',
     adminToken: '',
     premiumUserIds: '',
     appleAppId: '',

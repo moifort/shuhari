@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import { ownsPhoto } from '~/domain/recipe/business-rules'
 import { RecipeCommand } from '~/domain/recipe/command'
 import { RecipeQuery } from '~/domain/recipe/query'
-import type { Recipe, RecipeVersion } from '~/domain/recipe/types'
+import type { Photo, Recipe, RecipeVersion } from '~/domain/recipe/types'
+import { RecipeUseCase } from '~/domain/recipe/use-case'
 import type { UserId } from '~/domain/shared/types'
 import { EXPORT_SCHEMA_VERSION, type ImportResult } from '~/system/portability/types'
 
@@ -43,14 +45,44 @@ export namespace PortabilityUseCase {
     // under a different account (account migration).
     const stamp = <T extends { userId: string }>(rows: T[]) =>
       rows.map((row) => ({ ...row, userId }))
-    const recipes = stamp(envelope.recipes) as unknown as Recipe[]
-    const versions = stamp(envelope.versions) as unknown as RecipeVersion[]
+    const recipes = (stamp(envelope.recipes) as unknown as Recipe[]).map((recipe) =>
+      ownPhotosOnly(userId, recipe, ['photo', 'illustration', 'attemptPhoto']),
+    )
+    const versions = (stamp(envelope.versions) as unknown as RecipeVersion[]).map((version) =>
+      ownPhotosOnly(userId, version, ['photo']),
+    )
 
     await RecipeCommand.replaceAllForUser(userId, recipes, versions)
+    // The restore may have dropped recipes that had photos: what nothing points to
+    // any more is deleted, so a restored notebook holds no stranded picture.
+    await RecipeUseCase.sweepPhotos(userId)
 
     return { recipes: recipes.length, versions: versions.length }
   }
 }
+
+// A backup carries photo PATHS, and a path is only ever signed for its owner. A
+// backup restored under another account (or tampered with) would point into somebody
+// else's folder: such a photo is dropped, never signed. The pictures themselves are
+// not in the backup — a restored path whose object is gone reads as no photo.
+const ownPhotosOnly = <T extends Record<string, unknown>>(
+  userId: UserId,
+  record: T,
+  fields: string[],
+): T => {
+  const kept = { ...record }
+  for (const field of fields) {
+    const photo = kept[field] as Photo | undefined
+    if (photo && !(isPhoto(photo) && ownsPhoto(userId, photo))) delete kept[field]
+  }
+  return kept
+}
+
+const isPhoto = (value: unknown): value is Photo =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Photo).path === 'string' &&
+  typeof (value as Photo).thumbnailPath === 'string'
 
 // Loose on purpose: a record keeps whatever fields the export carried, so a backup
 // written by an older build restores rather than being rejected for a field that

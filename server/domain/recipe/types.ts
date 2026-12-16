@@ -1,5 +1,6 @@
 import type { Brand } from 'ts-brand'
 import type { Count, UserId } from '~/domain/shared/types'
+import type { PhotoPath } from '~/system/photo/types'
 
 // The culinary experiment domains. Drives the shape of a version's content and the
 // tab the recipe lives in — never a badge: what the cook reads on a row is its tags.
@@ -183,6 +184,18 @@ export type Tag = {
   icon?: TagIcon
 }
 
+// A picture in the private bucket: the photo and its thumbnail, by path. Paths never
+// leave the server — GraphQL hands out signed links (see `PhotoStorage.urls`).
+export type Photo = { path: PhotoPath; thumbnailPath: PhotoPath }
+
+// Where the picture a recipe is shown with comes from, in the order it is chosen
+// (`cover`): the photo of the attempt the recipe opens on, then the photo the cook
+// gave the recipe itself, then an illustration generated for it. The source is
+// carried to the app so a generated picture is always labelled as one.
+export const COVER_SOURCE_VALUES = ['attempt', 'recipe', 'illustration'] as const
+export type CoverSource = (typeof COVER_SOURCE_VALUES)[number]
+export type Cover = { source: CoverSource; photo: Photo }
+
 export type VersionOriginKind = 'import' | 'ai-proposal' | 'manual'
 export type VersionOrigin = { kind: VersionOriginKind; detail?: string }
 
@@ -244,6 +257,17 @@ export type Recipe = {
   // of its own: `withComponents` writes the two together and nothing else writes
   // either. Same denormalization as `categoryRank` or `favorite`.
   componentIds?: RecipeId[]
+  // The photo the cook gave the recipe itself — the dish as it should look, rather
+  // than one attempt at it. Set and removed from the edit sheet; never generated.
+  photo?: Photo
+  // A picture generated for a recipe that has no photo at all — written only by the
+  // illustration backfill, never over a photo, and never counted as an attempt. The
+  // app labels it as generated wherever it shows it.
+  illustration?: Photo
+  // The photo of the attempt the recipe opens on (`versionToOpen`), denormalized by
+  // `tally` like `bestRating`, so a page of the library picks each row's cover without
+  // reading a version. Derived, never written by the cook.
+  attemptPhoto?: Photo
   // Highest version number ever allocated — a monotonic allocator, never decremented
   // when a version is deleted, so a number is never reused by a later iteration.
   lastVersionNumber: VersionNumber

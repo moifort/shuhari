@@ -15,7 +15,7 @@ import type {
 import { type CoffeeVocabulary, emptyVocabulary } from '~/domain/recipe/vocabulary'
 import type { UserId } from '~/domain/shared/types'
 import { db } from '~/system/firebase'
-import { isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
+import { evictFromRequestCache, isInRequestCache, memoizedPerRequest } from '~/system/request-cache'
 import {
   bulkSave,
   deleteInBatches,
@@ -280,6 +280,10 @@ export const replaceAllByUser = async (
     ...recipeSnap.docs.filter(({ ref }) => !restoredRecipes.has(ref.id)).map(({ ref }) => ref),
     ...versionSnap.docs.filter(({ ref }) => !restoredVersions.has(ref.id)).map(({ ref }) => ref),
   ])
+  // The whole notebook changed under this request: a later read in it (the photo
+  // sweep that follows a restore) must see the restored one, not the cached original.
+  evictFromRequestCache(allCacheKey(userId))
+  evictFromRequestCache(allVersionsCacheKey(userId))
 }
 
 export const removeAllByUser = async (userId: UserId) => {

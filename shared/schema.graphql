@@ -492,6 +492,36 @@ input CorrectionInput {
 }
 
 """
+The picture a recipe is shown with, chosen in this order: the photo of the attempt it opens on, then the photo the cook gave the recipe, then a generated illustration. `null` when it has none of them — show a placeholder.
+"""
+type Cover {
+  """Where the picture comes from, e.g. `ATTEMPT`"""
+  source: CoverSource!
+
+  """Its thumbnail, signed like `Photo.thumbnailUrl`"""
+  thumbnailUrl: String!
+
+  """The picture, signed like `Photo.url`"""
+  url: String!
+}
+
+"""
+Where the picture a recipe is shown with comes from — so a generated picture is never mistaken for a real one.
+"""
+enum CoverSource {
+  """The photo of the attempt the recipe opens on — a real plate"""
+  ATTEMPT
+
+  """
+  An illustration generated for a recipe that has no photo — not a real plate; label it as generated wherever it is shown
+  """
+  ILLUSTRATION
+
+  """The photo the cook gave the recipe itself"""
+  RECIPE
+}
+
+"""
 Everything needed to save a brand-new recipe (its `v1`), once you have reviewed the import preview and confirmed it, e.g. `"Grandma’s lasagna"` with its content
 """
 input CreateRecipeInput {
@@ -1295,6 +1325,23 @@ type Mutation {
   ): Recipe!
 
   """
+  Give a recipe a photo of its own — the dish as it should look — or take it off by sending `photo: null`. It replaces the previous one. Shown when the version on screen has no photo of its own, and always before a generated illustration. Creates no version and moves no date. Returns the recipe.
+  
+  ```graphql
+  updateRecipePhoto(recipeId: "9f1c-a3b2", photo: { image: "/9j/…", thumbnail: "/9j/…" }) {
+    cover { source url }
+  }
+  ```
+  """
+  updateRecipePhoto(
+    """The photo to give it, or `null` to take its photo off"""
+    photo: PhotoInput
+
+    """Which recipe, e.g. the id of `"Grandma’s lasagna"`"""
+    recipeId: RecipeId!
+  ): Recipe!
+
+  """
   Correct one cooked version’s method — a step the import split in two, an instruction read wrong. Full replacement, in place: no version is created, the ingredients, the oven and the outcome are untouched, and the rating stays. Each step may carry its Thermomix settings; they are read on a Thermomix version and ignored on a dish, which has no machine. Returns the updated version.
   
   Answers `NOT_A_COOKED_RECIPE` on a coffee, which has no steps — its dials say everything.
@@ -1533,6 +1580,34 @@ An oven temperature in °C, as a whole number from `30` to `300`, e.g. `180`. Wh
 scalar OvenTemperature
 
 """
+A private photo, readable through two short-lived signed links: the picture and its thumbnail. Re-read the field rather than keeping a link — each one expires within a day.
+"""
+type Photo {
+  """
+  The same picture downscaled for a list row, e.g. `"https://…/a1-thumb.jpg?X-Goog…"` (the picture itself when the photo was stored without one)
+  """
+  thumbnailUrl: String!
+
+  """
+  The picture, at most 2048 px on its long side, e.g. `"https://…/a1.jpg?X-Goog…"`
+  """
+  url: String!
+}
+
+"""
+A photo to store, downscaled by the app: the picture and its thumbnail, both base64 JPEG.
+"""
+input PhotoInput {
+  """
+  Base64 JPEG, at most 2048 px on its long side, e.g. `"/9j/4AAQSkZJRg…"`
+  """
+  image: String!
+
+  """Base64 JPEG, at most 640 px on its long side"""
+  thumbnail: String!
+}
+
+"""
 What a cook is entitled to. The notebook itself is free and unlimited — the plan only decides how much AI comes with it.
 """
 enum Plan {
@@ -1600,9 +1675,12 @@ input ProposalInput {
   cooked: Boolean
 
   """
-  Base64 JPEG of that cook, e.g. `"/9j/4AAQSkZJRg…"` (optional; not yet stored)
+  Base64 JPEG of that cook, downscaled to at most 2048 px, e.g. `"/9j/4AAQSkZJRg…"` — stored on the version the rating lands on (optional; ignored without a `rating`)
   """
   photo: String
+
+  """Base64 JPEG thumbnail of `photo`, at most 640 px (optional)"""
+  photoThumbnail: String
 
   """
   How the cook turned out, `1` to `5`, e.g. `3`. Recorded on the version you cooked — `basedOn`, or this new one when `cooked` is `true` (leave out when the proposal came from requestImprovement)
@@ -1718,7 +1796,7 @@ type Query {
   ): Recipe
 
   """
-  The index of your notebook: every recipe at once, unpaginated, to search by title on the device. Ask it for what names a recipe — `id`, `title`, `category`, `method`, `favorite` — and leave the per-version fields (`bestRating`, `versions`…) to `recipes` and `recipe`: here they would load the lineage of the whole library.
+  The index of your notebook: every recipe at once, unpaginated, to search by title and filter (favourites, recipes to test) on the device. Ask it for what the recipe document holds — `id`, `title`, `category`, `method`, `tags`, `favorite`, `versionCount`, `toTestCount`, `bestRating`, `updatedAt`, `cover` — and leave the lineage fields (`versions`, `versionToOpen`…) to `recipes` and `recipe`: here they would load the lineage of the whole library.
   
   ```graphql
   recipeIndex(types: [DISH, THERMOMIX]) { id title category favorite }
@@ -1841,6 +1919,11 @@ type Recipe {
   """
   components: [Component!]!
 
+  """
+  The picture to show the recipe with — in a library row and atop its sheet. Chosen in this order: the photo of the attempt it opens on, the photo you gave the recipe, a generated illustration (`source: ILLUSTRATION`, to be labelled as such). `null` when it has none — show a placeholder.
+  """
+  cover: Cover
+
   """When the recipe was first imported, e.g. `"2026-07-18T14:30:00.000Z"`"""
   createdAt: DateTime!
 
@@ -1853,9 +1936,19 @@ type Recipe {
   id: RecipeId!
 
   """
+  A picture generated for this recipe because it had no photo — not a real plate. Shown last, after any photo, and always labelled as generated. `null` when none was made.
+  """
+  illustration: Photo
+
+  """
   How it is brewed, e.g. `V60`. Set once at import and shared by every version; used to group the coffee tab. `null` on anything that is not a `COFFEE`.
   """
   method: BrewMethod
+
+  """
+  The photo you gave the recipe itself (see updateRecipePhoto), `null` when you gave none. Shown when the version on screen has no photo of its own.
+  """
+  photo: Photo
 
   """
   What it is filed under, in the order you wrote them, e.g. `"Thermomix"` then `"Guests"`. A recipe imported as a `THERMOMIX` is born wearing `"Thermomix"`. Empty on a recipe you never tagged.
@@ -1968,9 +2061,14 @@ The result of cooking one version: which version you tried, how you rate it, and
 """
 input RecordAttemptInput {
   """
-  Base64 JPEG of the result, e.g. `"/9j/4AAQSkZJRg…"` (optional; not yet stored)
+  Base64 JPEG of the plate, downscaled to at most 2048 px, e.g. `"/9j/4AAQSkZJRg…"` (optional). Replaces the photo of a previous cook of this version; leaving it out erases that photo, like the remarks.
   """
   photo: String
+
+  """
+  Base64 JPEG thumbnail of `photo`, at most 640 px, read by list rows (optional; the picture is used when it is missing)
+  """
+  photoThumbnail: String
 
   """Your rating, `1` to `5`, e.g. `4`"""
   rating: Rating!
@@ -2301,9 +2399,12 @@ type Version {
   originKind: VersionOriginKind!
 
   """
-  A link to the photo of the result, e.g. `"https://…/lasagna.jpg"` (always `null` for now — photos aren’t stored yet)
+  The photo of the plate this attempt produced. `null` until you cook it with a photo; a re-cook replaces it. Never a generated picture — see `Recipe.cover` for those.
   """
-  photoUrl: String
+  photo: Photo
+
+  """A link to the photo of the result — `photo.url`, kept for older apps"""
+  photoUrl: String @deprecated(reason: "Read `photo { url }`.")
 
   """
   Your rating of this attempt, from `1` (bad) to `5` (excellent). `null` until you have cooked it. The recipe’s best rating across its versions drives what it displays (see bestRating).

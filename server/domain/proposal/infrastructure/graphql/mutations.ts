@@ -3,6 +3,7 @@ import { match, P } from 'ts-pattern'
 import type { AcceptedProposal } from '~/domain/proposal/types'
 import { ProposalUseCase } from '~/domain/proposal/use-case'
 import { versionContentInput } from '~/domain/recipe/infrastructure/graphql/inputs'
+import { photoUpload } from '~/domain/recipe/infrastructure/graphql/photo'
 import { RecipeType } from '~/domain/recipe/infrastructure/graphql/types'
 import type { Recipe, VersionNumber } from '~/domain/recipe/types'
 import { builder } from '~/domain/shared/graphql/builder'
@@ -314,13 +315,16 @@ builder.mutationField('acceptProposal', (t) =>
               attempt: {
                 rating: proposal.rating,
                 ...(proposal.remarks ? { remarks: proposal.remarks } : {}),
-                // photo stays a placeholder, as on recordAttempt: accepted on the
-                // contract, not stored until GCS photo storage is provisioned.
               },
             }
           : {}),
       }
-      const result = await ProposalUseCase.accept(userId, recipeId, accepted)
+      const result = await ProposalUseCase.accept(
+        userId,
+        recipeId,
+        accepted,
+        photoUpload(proposal.photo, proposal.photoThumbnail),
+      )
       const recipe = ensureRecipe(result)
       // addVersion appends n+1 and bumps lastVersionNumber to it, so the newly
       // created version is the recipe's latest (highest) number.

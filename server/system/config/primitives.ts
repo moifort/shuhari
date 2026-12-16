@@ -9,6 +9,7 @@ import type {
   ElectroluxApiKey as ElectroluxApiKeyType,
   ElectroluxRefreshToken as ElectroluxRefreshTokenType,
   GoogleApiKey as GoogleApiKeyType,
+  PhotoBucket as PhotoBucketType,
 } from '~/system/config/types'
 
 export const ApiToken = (value: unknown) => {
@@ -24,6 +25,11 @@ export const AdminToken = (value: unknown) => {
 export const GoogleApiKey = (value: unknown) => {
   const v = z.string().min(1).parse(value)
   return make<GoogleApiKeyType>()(v)
+}
+
+export const PhotoBucket = (value: unknown) => {
+  const v = z.string().min(1).parse(value)
+  return make<PhotoBucketType>()(v)
 }
 
 // The cooks on the Premium plan, given as one comma-separated list of Firebase

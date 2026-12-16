@@ -26,7 +26,7 @@ output "ios_plist_path" {
 
 output "trial_photos_bucket" {
   value       = google_storage_bucket.trial_photos.name
-  description = "GCS bucket holding trial photos (users/{userId}/trials/{trialId}.jpg)"
+  description = "GCS bucket holding the cooks' photos (users/{userId}/recipes/{recipeId}/…)"
 }
 
 output "tfstate_bucket" {
