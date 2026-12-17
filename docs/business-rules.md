@@ -217,11 +217,12 @@ Three kinds of picture, never confused:
   from the edit sheet (`updateRecipePhoto`). Filing, not cooking: no version, no new date.
 - **A generated illustration** (`Recipe.illustration`) — written only by the illustration
   backfill (`scripts/backfill-recipe-illustrations.ts`) for a recipe with no photo at all. It is
-  never an attempt, never counted as one, never written over a photo, and always shown labelled
-  as generated (`CoverSource.ILLUSTRATION`). The cover should look like a natural-light food
-  photograph of the version the notebook opens on. Only the title, ingredients and finishing
-  steps (or brew method and milk) describe it. A photo on **any** version excludes the recipe,
-  checked before generation and again in the write transaction.
+  never an attempt, never counted as one, and never written over a photo. Its source
+  (`CoverSource.ILLUSTRATION`) is available to VoiceOver without a visible badge.
+  The cover should look like a natural-light food photograph of the version the notebook
+  opens on. Only the title, ingredients and finishing steps (or brew method and milk)
+  describe it. A photo on **any** version excludes the recipe, checked before generation
+  and again in the write transaction.
 
 **Which one is shown** (`cover`, `versionCover`): the photo of the attempt the recipe opens on
 (`versionToOpen`, denormalized as `Recipe.attemptPhoto` by `tally` so a library page reads no

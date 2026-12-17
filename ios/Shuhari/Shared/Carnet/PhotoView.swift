@@ -94,53 +94,16 @@ struct PhotoView: View {
     }
 }
 
-struct GeneratedPhotoLabel: View {
-    var body: some View {
-        Label("Image générée", systemImage: "sparkles")
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .glassEffect(.regular, in: .capsule)
-            .accessibilityIdentifier("cover-illustration-mark")
-    }
-}
-
-/// A recipe's cover — its photo, or the placeholder — with a discreet mark when the
-/// picture is a generated illustration: an illustration is never passed off as a
-/// photo of something cooked.
+/// A library or recipe thumbnail. Announce generated covers without obscuring the image.
 struct CoverView: View {
     let cover: Cover?
-    var thumbnail = true
     var placeholderSymbol: String? = nil
-    /// Where the generated image mark sits — tiles and heroes show it, a 78 pt row
-    /// thumbnail is too small for words and shows a pictogram.
-    var markStyle: MarkStyle = .label
-
-    enum MarkStyle { case label, icon, none }
 
     var body: some View {
-        PhotoView(photo: cover?.photo, thumbnail: thumbnail, placeholderSymbol: placeholderSymbol)
-            .overlay(alignment: .bottomLeading) {
-                if cover?.isGenerated == true {
-                    mark.padding(8)
-                }
-            }
-    }
-
-    @ViewBuilder
-    private var mark: some View {
-        switch markStyle {
-        case .label:
-            GeneratedPhotoLabel()
-        case .icon:
-            Image(systemName: "sparkles")
-                .font(.caption2.weight(.semibold))
-                .padding(5)
-                .glassEffect(.regular, in: .circle)
-                .accessibilityLabel("Image générée")
-        case .none:
-            EmptyView()
-        }
+        PhotoView(photo: cover?.photo, thumbnail: true, placeholderSymbol: placeholderSymbol)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Image générée")
+            .accessibilityHidden(cover?.isGenerated != true)
     }
 }
 

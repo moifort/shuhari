@@ -4,7 +4,7 @@ import SwiftUI
 /// the paper through a fog, the title set in the serif over the fade, and one line
 /// of what the page shows — the version, its rating, how it is filed and the cooks
 /// it still owes. A recipe without a picture keeps the title and the line on the
-/// paper. A generated illustration is marked as such, never passed off as a cook.
+/// paper.
 /// Primitive-first.
 struct RecipeHero: View {
     let title: String
@@ -29,12 +29,10 @@ struct RecipeHero: View {
                     .frame(maxWidth: .infinity)
                     .overlay { fog }
                     .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            if cover.isGenerated { GeneratedPhotoLabel() }
-                            titleText
-                        }
-                        .padding(.horizontal, Carnet.margin)
-                        .padding(.bottom, 6)
+                        titleText
+                            .accessibilityValue("Image générée", isEnabled: cover.isGenerated)
+                            .padding(.horizontal, Carnet.margin)
+                            .padding(.bottom, 6)
                     }
                     .accessibilityIdentifier("recipe-hero-photo")
             } else {

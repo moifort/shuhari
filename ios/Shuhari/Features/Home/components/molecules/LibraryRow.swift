@@ -27,13 +27,9 @@ struct LibraryRow: View {
 
     var body: some View {
         HStack(spacing: 15) {
-            CoverView(
-                cover: cover,
-                placeholderSymbol: method?.iconName ?? category.iconName,
-                markStyle: .icon
-            )
-            .frame(width: 78, height: 78)
-            .clipShape(.rect(cornerRadius: 20))
+            CoverView(cover: cover, placeholderSymbol: method?.iconName ?? category.iconName)
+                .frame(width: 78, height: 78)
+                .clipShape(.rect(cornerRadius: 20))
 
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 VStack(alignment: .leading, spacing: 5) {

@@ -316,7 +316,7 @@ struct RecipeIdentity: View {
                 if let sourceImage {
                     Color.clear.overlay { Image(uiImage: sourceImage).resizable().scaledToFill() }
                 } else {
-                    CoverView(cover: cover, placeholderSymbol: placeholderSymbol, markStyle: .icon)
+                    CoverView(cover: cover, placeholderSymbol: placeholderSymbol)
                 }
             }
                 .frame(width: 52, height: 52)

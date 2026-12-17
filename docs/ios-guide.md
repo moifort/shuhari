@@ -376,7 +376,7 @@ and a dark edition) is the visual spec, and `Shared/Carnet/` is what implements 
 | Palette    | `CarnetTheme.swift` — `Carnet.paper`, `ink`, `muted`, `accent`, `accentFill`, `rating`, `line`, `rule`, `soft`, `sheet`, `highlight`, `bad`, `heart`                                                      | Dynamic colours: each one holds its light and its dark value, so a view never asks which theme it is in. `Theme.Status.attempt` and `.favorite` point at them.                                                                       |
 | Type       | `Carnet.serif(_:relativeTo:)`, `libraryTitle` (48), `pageTitle` (44), `sectionTitle` (29), `tileTitle` (22)                                                                                               | Iowan Old Style, shipped with iOS, scaled with Dynamic Type. `Carnet.installAppearance()` sets it on the navigation bars' titles.                                                                                                    |
 | Appearance | `Appearance.swift` — `AppAppearance`, `.carnetAppearance()` on the window root                                                                                                                            | Automatique / Clair / Sombre, chosen in Réglages and stored in the `appearance` user default.                                                                                                                                        |
-| Pictures   | `PhotoView.swift` — `PhotoView`, `CoverView`, `Haze`                                                                                                                                                      | A signed link, a debug sample or the paper placeholder. A decoded image is keyed by its URL in an in-memory cache with a 64 MiB cost limit. Generated covers carry “Image générée”. `Haze` blurs the picture behind a library title. |
+| Pictures   | `PhotoView.swift` — `PhotoView`, `CoverView`, `Haze`                                                                                                                                                      | A signed link, a debug sample or the paper placeholder. A decoded image is keyed by its URL in an in-memory cache with a 64 MiB cost limit. VoiceOver announces generated pictures. `Haze` blurs the picture behind a library title. |
 | Lists      | `CarnetList.swift` — `CarnetList`, `CarnetSection`                                                                                                                                                        | Flat native rows, an optional edge-to-edge picture, serif headings and fine rules. The same list supports swipe actions, editable fields and keyboard navigation.                                                                    |
 | Components | `CarnetComponents.swift` — `.carnetPage()`, `.carnetRow()`, `PageTitle`, `BlockHeader`, `PairRow`, `BandButton` / `.bandAction`, `GlassCircle`, `FacetTabs`, `RecipeFlag`, `RecipeIdentity`, `RemarkCard` | The page grammar: paper under every `List` / `Form`, serif headings over a rule, label–value lines, and the page's one primary action as a band at the bottom.                                                                       |
 
@@ -394,9 +394,9 @@ bar, the title in the serif, and the line "Version N ⌄ · ★ · filing · n �
 filing labels wrap below the version rather than truncating the version selector.
 
 A recipe's picture is chosen by the server (`Recipe.cover`): the photo of the attempt it opens
-on, the recipe's own photo, then a generated illustration — the only one marked — and the
-placeholder when there is none. The sheet's hero follows the version on screen
-(`Recipe.heroCover(for:)`).
+on, the recipe's own photo, then a generated illustration and the placeholder when there is
+none. The sheet's hero follows the version on screen (`Recipe.heroCover(for:)`). Generated
+covers have an accessibility label without a visible badge on photos or thumbnails.
 
 The phone encodes two JPEGs for an attempt or recipe photo. The long edges are at most
 1600 and 480 **pixels**, independent of the screen scale. The encoder retries with lower
