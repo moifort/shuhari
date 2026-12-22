@@ -32,11 +32,13 @@ Commit on the working branch (usually **`main`**) — this project commits freel
 convention, so the generic "branch first before committing" rule does **not** apply here. Only
 branch when the user asks for one.
 
-## Never open a pull request
+## Dependency review
 
-This is a solo project: CI (Unit Tests + Deploy) runs on `main` pushes only, so a pull request
-is pure ceremony. **Never open one, never suggest one.** On "push", the work goes straight to
-`origin/main` — even from a feature branch (see _Push protocol_ below).
+The scheduled dependency agent is the only exception to the direct push policy.
+It reviews the [shared inventory](https://github.com/moifort/polyforms-stack/blob/5e78d0a/rules/12-ci.md#renovate-inventory),
+checks open work and local compatibility pins in `renovate.json`, then delivers updates
+through a PR with passing tests. Keep `main` for direct development work. The workflow
+uses the temporary read-only Actions token. Deployment remains on main.
 
 ## Never push until asked
 

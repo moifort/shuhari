@@ -1,0 +1,15 @@
+{
+  "stacks": [],
+  "ops": {
+    "enabled": true,
+    "profile": "development",
+    "overrides": {
+      "nightly-audit": {
+        "enabled": false
+      },
+      "ci-autofix": {
+        "enabled": false
+      }
+    }
+  }
+}
